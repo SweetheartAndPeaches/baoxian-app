@@ -1,0 +1,270 @@
+import React, { useState, useMemo } from 'react';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { Screen } from '@/components/Screen';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { FontAwesome6 } from '@expo/vector-icons';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { Video, ResizeMode } from 'expo-av';
+import { createStyles } from './AvatarVideoStyles';
+import { Spacing } from '@/constants/theme';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
+
+const AVATAR_STYLES = [
+  {
+    id: 'professional',
+    name: '专业顾问',
+    description: '商务正装，专业形象',
+    icon: 'user-tie',
+  },
+  {
+    id: 'friendly',
+    name: '亲切顾问',
+    description: '休闲装扮，亲和力强',
+    icon: 'face-smile',
+  },
+  {
+    id: 'dynamic',
+    name: '活力主播',
+    description: '年轻时尚，充满活力',
+    icon: 'star',
+  },
+];
+
+export default function AvatarVideoScreen() {
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useSafeRouter();
+  const [avatarStyle, setAvatarStyle] = useState('professional');
+  const [avatarDescription, setAvatarDescription] = useState('');
+  const [dialogue, setDialogue] = useState('');
+  const [duration, setDuration] = useState('5');
+  const [loading, setLoading] = useState(false);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+
+  const handleGenerate = async () => {
+    if (!dialogue.trim()) {
+      Alert.alert('提示', '请输入数字人台词');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/video/avatar-video`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: 'demo-user-123',
+          avatarStyle,
+          avatarDescription,
+          dialogue,
+          duration: parseInt(duration) || 5,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setVideoUrl(data.videoUrl);
+        Alert.alert('成功', '数字人视频生成完成');
+      } else {
+        Alert.alert('错误', data.error || '生成失败');
+      }
+    } catch (error: any) {
+      Alert.alert('错误', error.message || '网络请求失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!videoUrl) return;
+    Alert.alert('提示', '请长按视频链接进行保存，或联系客服获取下载帮助');
+  };
+
+  const getAvatarStyleName = (styleId: string) => {
+    const style = AVATAR_STYLES.find(s => s.id === styleId);
+    return style?.name || styleId;
+  };
+
+  return (
+    <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <ThemedView level="root" style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <FontAwesome6 name="arrow-left" size={20} color={theme.textPrimary} />
+          </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <ThemedText variant="h3" color={theme.textPrimary}>
+              数字人视频
+            </ThemedText>
+            <ThemedText variant="caption" color={theme.textMuted}>
+              AI生成专业保险数字人视频
+            </ThemedText>
+          </View>
+        </ThemedView>
+
+        {/* Input Form */}
+        <ThemedView level="root" style={styles.form}>
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            数字人风格
+          </ThemedText>
+          <View style={styles.styleOptions}>
+            {AVATAR_STYLES.map((style) => (
+              <TouchableOpacity
+                key={style.id}
+                style={[
+                  styles.styleOption,
+                  avatarStyle === style.id && styles.styleOptionSelected,
+                  { borderColor: avatarStyle === style.id ? theme.primary : theme.border },
+                ]}
+                onPress={() => setAvatarStyle(style.id)}
+              >
+                <FontAwesome6
+                  name={style.icon as any}
+                  size={14}
+                  color={avatarStyle === style.id ? theme.primary : theme.textSecondary}
+                  style={{ marginRight: 4 }}
+                />
+                <ThemedText
+                  variant="caption"
+                  color={avatarStyle === style.id ? theme.primary : theme.textPrimary}
+                  style={styles.styleOptionText}
+                >
+                  {style.name}
+                </ThemedText>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            外貌描述（可选）
+          </ThemedText>
+          <TextInput
+            style={[
+              styles.input,
+              { borderColor: theme.border, color: theme.textPrimary },
+              styles.textArea,
+            ]}
+            placeholder="例如：女性，30岁左右，戴眼镜，短发，职业形象"
+            placeholderTextColor={theme.textMuted}
+            value={avatarDescription}
+            onChangeText={setAvatarDescription}
+            multiline
+            numberOfLines={3}
+          />
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            数字人台词（必填）
+          </ThemedText>
+          <TextInput
+            style={[
+              styles.input,
+              { borderColor: theme.border, color: theme.textPrimary },
+              styles.textArea,
+            ]}
+            placeholder="例如：大家好，我是专业的保险顾问小李，今天给大家介绍一款性价比极高的百万医疗险..."
+            placeholderTextColor={theme.textMuted}
+            value={dialogue}
+            onChangeText={setDialogue}
+            multiline
+            numberOfLines={4}
+          />
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            视频时长（秒）
+          </ThemedText>
+          <TextInput
+            style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
+            placeholder="5-12秒"
+            placeholderTextColor={theme.textMuted}
+            value={duration}
+            onChangeText={setDuration}
+            keyboardType="number-pad"
+          />
+
+          <TouchableOpacity
+            style={[styles.generateButton, { backgroundColor: theme.primary }]}
+            onPress={handleGenerate}
+            disabled={loading}
+          >
+            {loading ? (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成中...
+              </ThemedText>
+            ) : (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成数字人视频
+              </ThemedText>
+            )}
+          </TouchableOpacity>
+        </ThemedView>
+
+        {/* Result */}
+        {videoUrl && (
+          <ThemedView level="root" style={styles.result}>
+            <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultTitle}>
+              生成的视频
+            </ThemedText>
+
+            <View style={styles.videoPlayer}>
+              {videoUrl ? (
+                <Video
+                  source={{ uri: videoUrl }}
+                  style={styles.video}
+                  useNativeControls
+                  resizeMode={ResizeMode.CONTAIN}
+                  shouldPlay={false}
+                />
+              ) : (
+                <View style={styles.placeholderContainer}>
+                  <FontAwesome6 name="film" size={40} color={theme.textMuted} />
+                  <ThemedText variant="caption" color={theme.textMuted} style={{ marginTop: Spacing.sm }}>
+                    视频生成中...
+                  </ThemedText>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.videoActions}>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.regenerateButton]}
+                onPress={handleGenerate}
+                disabled={loading}
+              >
+                <FontAwesome6
+                  name="rotate"
+                  size={16}
+                  color={theme.primary}
+                  style={styles.actionButtonIcon}
+                />
+                <ThemedText variant="caption" color={theme.primary}>
+                  重新生成
+                </ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.actionButton, styles.downloadButton]}
+                onPress={handleDownload}
+              >
+                <FontAwesome6
+                  name="download"
+                  size={16}
+                  color={theme.success}
+                  style={styles.actionButtonIcon}
+                />
+                <ThemedText variant="caption" color={theme.success}>
+                  保存视频
+                </ThemedText>
+              </TouchableOpacity>
+            </View>
+          </ThemedView>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}

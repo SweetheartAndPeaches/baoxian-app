@@ -29,6 +29,7 @@ export default function RootLayout() {
             <Stack.Screen name="create/poster-copy" options={{ headerShown: false }} />
             <Stack.Screen name="create/xiaohongshu" options={{ headerShown: false }} />
             <Stack.Screen name="create/wechat-copy" options={{ headerShown: false }} />
+            <Stack.Screen name="create/avatar-video" options={{ headerShown: false }} />
             <Stack.Screen name="profile/history" options={{ headerShown: false }} />
             <Stack.Screen name="profile/upgrade" options={{ headerShown: false }} />
             <Stack.Screen name="scenarios/[id]" options={{ headerShown: false }} />

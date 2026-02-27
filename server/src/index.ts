@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import usersRouter from "./routes/users";
 import contentRouter from "./routes/content";
+import videoRouter from "./routes/video";
 import scenariosRouter from "./routes/scenarios";
 import ordersRouter from "./routes/orders";
 import templatesRouter from "./routes/templates";
@@ -26,6 +27,7 @@ app.get('/api/v1/health', (req, res) => {
 // Routes
 app.use('/api/v1/users', usersRouter);
 app.use('/api/v1/content', contentRouter);
+app.use('/api/v1/video', videoRouter);
 app.use('/api/v1/scenarios', scenariosRouter);
 app.use('/api/v1/orders', ordersRouter);
 app.use('/api/v1/templates', templatesRouter);

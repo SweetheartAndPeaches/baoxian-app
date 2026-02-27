@@ -47,8 +47,17 @@ export default function CreateScreen() {
       description: '生成适合朋友圈、群发、公众号的专业文案',
       icon: 'comments',
       color: '#07C160',
-      route: '/create/wechat-copy',
+      route: '/create/avatar-video',
       features: ['多场景适配', '专业规范', '转化导向'],
+    },
+    {
+      id: 'avatar-video',
+      title: '数字人视频',
+      description: 'AI生成专业数字人视频，支持自定义形象和台词',
+      icon: 'star',
+      color: '#8B5CF6',
+      route: '/create/avatar-video',
+      features: ['数字人形象', '智能配音', '高清输出'],
     },
   ];
 

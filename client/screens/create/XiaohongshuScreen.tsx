@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { Screen } from '@/components/Screen';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { FontAwesome6 } from '@expo/vector-icons';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { createStyles } from './XiaohongshuStyles';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
+
+const CONTENT_TYPES = [
+  { id: 'product', name: '产品种草', icon: 'gift' },
+  { id: 'guide', name: '避坑指南', icon: 'shield' },
+  { id: 'story', name: '理赔故事', icon: 'heart' },
+  { id: 'knowledge', name: '保险科普', icon: 'lightbulb' },
+];
+
+export default function XiaohongshuScreen() {
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useSafeRouter();
+  const [contentType, setContentType] = useState('product');
+  const [keywords, setKeywords] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [copy, setCopy] = useState<any>(null);
+
+  const handleGenerate = async () => {
+    if (!keywords.trim()) {
+      Alert.alert('提示', '请输入关键词');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/content/xiaohongshu-copy`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: 'demo-user-123',
+          contentType,
+          keywords,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setCopy(data.copy);
+      } else {
+        Alert.alert('错误', data.error || '生成失败');
+      }
+    } catch (error: any) {
+      Alert.alert('错误', error.message || '网络请求失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getContentTypeName = (typeId: string) => {
+    const type = CONTENT_TYPES.find(t => t.id === typeId);
+    return type?.name || typeId;
+  };
+
+  const getContentTypeIcon = (typeId: string) => {
+    const type = CONTENT_TYPES.find(t => t.id === typeId);
+    return type?.icon || 'hashtag';
+  };
+
+  return (
+    <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <ThemedView level="root" style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <FontAwesome6 name="arrow-left" size={20} color={theme.textPrimary} />
+          </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <ThemedText variant="h3" color={theme.textPrimary}>
+              小红书文案生成
+            </ThemedText>
+            <ThemedText variant="caption" color={theme.textMuted}>
+              生成符合平台风格的内容
+            </ThemedText>
+          </View>
+        </ThemedView>
+
+        {/* Input Form */}
+        <ThemedView level="root" style={styles.form}>
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            内容类型
+          </ThemedText>
+          <View style={styles.contentTypes}>
+            {CONTENT_TYPES.map((type) => (
+              <TouchableOpacity
+                key={type.id}
+                style={[
+                  styles.contentType,
+                  contentType === type.id && {
+                    backgroundColor: theme.primary + '15',
+                    borderColor: theme.primary,
+                  },
+                ]}
+                onPress={() => setContentType(type.id)}
+              >
+                <FontAwesome6
+                  name={type.icon as any}
+                  size={20}
+                  color={contentType === type.id ? theme.primary : theme.textSecondary}
+                />
+                <ThemedText
+                  variant="small"
+                  color={contentType === type.id ? theme.primary : theme.textSecondary}
+                >
+                  {type.name}
+                </ThemedText>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            关键词 *
+          </ThemedText>
+          <TextInput
+            style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
+            placeholder="例如：儿童重疾险、教育金等"
+            placeholderTextColor={theme.textMuted}
+            value={keywords}
+            onChangeText={setKeywords}
+          />
+
+          <TouchableOpacity
+            style={[styles.generateButton, { backgroundColor: theme.primary }]}
+            onPress={handleGenerate}
+            disabled={loading}
+          >
+            {loading ? (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成中...
+              </ThemedText>
+            ) : (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成文案
+              </ThemedText>
+            )}
+          </TouchableOpacity>
+        </ThemedView>
+
+        {/* Result */}
+        {copy && (
+          <ThemedView level="root" style={styles.result}>
+            <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultTitle}>
+              生成的文案
+            </ThemedText>
+
+            <ThemedView level="default" style={styles.copyCard}>
+              <ThemedText variant="h4" color={theme.textPrimary} style={styles.copyTitle}>
+                {copy.title || '小红书笔记'}
+              </ThemedText>
+
+              <View style={styles.copyTags}>
+                <FontAwesome6 name="hashtag" size={14} color={theme.primary} />
+                <ThemedText variant="caption" color={theme.primary} style={{ marginLeft: 4 }}>
+                  {getContentTypeName(contentType)}
+                </ThemedText>
+              </View>
+
+              {copy.content && (
+                <ThemedText variant="body" color={theme.textSecondary} style={styles.copyContent}>
+                  {copy.content}
+                </ThemedText>
+              )}
+
+              {copy.tags && (
+                <View style={styles.tagsContainer}>
+                  {copy.tags.map((tag: string, index: number) => (
+                    <View key={index} style={[styles.tag, { backgroundColor: theme.primary + '15' }]}>
+                      <ThemedText variant="caption" color={theme.primary}>
+                        {tag}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </ThemedView>
+          </ThemedView>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+import { useMemo } from 'react';

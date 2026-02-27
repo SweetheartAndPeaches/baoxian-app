@@ -22,7 +22,7 @@ async function checkGenerationLimit(
   if (userError) throw userError;
 
   if (!user) {
-    return res.status(404).json({ error: '用户不存在' });
+    return { allowed: false, remaining: 0, limit: 0 };
   }
 
   // 根据订阅类型确定限制

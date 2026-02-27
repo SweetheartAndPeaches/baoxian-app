@@ -26,6 +26,8 @@ export default function RootLayout() {
           }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="create/video-script" options={{ headerShown: false }} />
+            <Stack.Screen name="create/poster-copy" options={{ headerShown: false }} />
+            <Stack.Screen name="create/xiaohongshu" options={{ headerShown: false }} />
             <Stack.Screen name="profile/history" options={{ headerShown: false }} />
             <Stack.Screen name="profile/upgrade" options={{ headerShown: false }} />
             <Stack.Screen name="scenarios/[id]" options={{ headerShown: false }} />

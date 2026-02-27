@@ -1,8 +1,24 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { VideoGenerationClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '../storage/database/supabase-client';
 
 const router = Router();
+
+// 配置 multer 用于接收文件上传
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 限制 10MB
+});
+
+// 辅助函数：将图片上传到对象存储（这里简化处理，直接返回模拟URL）
+// 实际项目中应该集成对象存储服务（如阿里云OSS、腾讯云COS等）
+async function uploadImageToObjectStorage(buffer: Buffer, filename: string, mimetype: string): Promise<string> {
+  // TODO: 集成真实的对象存储服务
+  // 这里返回一个模拟的URL，实际使用时需要替换为真实的上传逻辑
+  const timestamp = Date.now();
+  return `https://example.com/uploads/${timestamp}-${filename}`;
+}
 
 // 检查用户生成次数限制（复用content.ts的逻辑）
 async function checkGenerationLimit(
@@ -100,10 +116,15 @@ function getAvatarPrompt(avatarStyle: string, description: string, dialogue: str
   return `${fullDescription}. The person is speaking: "${dialogue}". Cinematic lighting, professional video quality, 4K resolution.`;
 }
 
-// AI生成数字人视频
-router.post('/avatar-video', async (req, res) => {
+// AI生成数字人视频（支持自定义形象图片上传）
+router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
   try {
-    const { userId, avatarStyle, avatarDescription, dialogue, duration } = req.body;
+    // 从 FormData 中获取字段
+    const userId = req.body.userId;
+    const avatarStyle = req.body.avatarStyle;
+    const avatarDescription = req.body.avatarDescription || '';
+    const dialogue = req.body.dialogue;
+    const duration = parseInt(req.body.duration) || 5;
 
     if (!userId || !dialogue) {
       return res.status(400).json({ error: 'userId和dialogue不能为空' });
@@ -125,32 +146,54 @@ router.post('/avatar-video', async (req, res) => {
       });
     }
 
+    // 处理自定义形象图片
+    let firstFrameUrl: string | undefined;
+    if (req.file) {
+      // 上传图片到对象存储
+      firstFrameUrl = await uploadImageToObjectStorage(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype
+      );
+    }
+
     // 构建提示词
-    const prompt = getAvatarPrompt(avatarStyle, avatarDescription || '', dialogue);
+    const prompt = getAvatarPrompt(avatarStyle, avatarDescription, dialogue);
 
     // 调用视频生成SDK
     const customHeaders = HeaderUtils.extractForwardHeaders(req.headers as Record<string, string>);
     const config = new Config();
     const videoClient = new VideoGenerationClient(config, customHeaders);
 
-    const content = [
+    const contentItems: any[] = [
       {
         type: 'text' as const,
         text: prompt,
       },
     ];
 
+    // 如果有上传图片，作为第一帧
+    if (firstFrameUrl) {
+      contentItems.unshift({
+        type: 'image_url' as const,
+        image_url: {
+          url: firstFrameUrl,
+        },
+        role: 'first_frame' as const,
+      });
+    }
+
     // 验证时长范围
     const validDuration = Math.max(4, Math.min(12, duration || 5));
 
-    const response = await videoClient.videoGeneration(content, {
+    const response = await videoClient.videoGeneration(contentItems, {
       model: 'doubao-seedance-1-5-pro-251215',
       duration: validDuration,
       ratio: '16:9',
       resolution: '720p',
       generateAudio: true,
-      watermark: false, // 付费用户可以去掉水印
-      maxWaitTime: 600, // 10分钟超时
+      watermark: false,
+      maxWaitTime: 600,
     });
 
     if (!response.videoUrl) {
@@ -176,6 +219,7 @@ router.post('/avatar-video', async (req, res) => {
         dialogue,
         videoUrl: response.videoUrl,
         duration: validDuration,
+        hasCustomImage: !!firstFrameUrl,
       },
       has_watermark: hasWatermark,
     });
@@ -189,6 +233,7 @@ router.post('/avatar-video', async (req, res) => {
       duration: validDuration,
       hasWatermark,
       taskId: response.response?.id,
+      hasCustomImage: !!firstFrameUrl,
       remaining: limitCheck.remaining - 1,
     });
   } catch (error: any) {

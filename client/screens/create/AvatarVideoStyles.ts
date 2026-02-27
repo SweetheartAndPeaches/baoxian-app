@@ -67,6 +67,35 @@ export const createStyles = (theme: Theme) => {
     styleOptionText: {
       fontSize: 14,
     },
+    uploadButton: {
+      borderWidth: 2,
+      borderRadius: BorderRadius.lg,
+      marginBottom: Spacing.md,
+      overflow: 'hidden',
+      minHeight: 200,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    uploadedImage: {
+      width: '100%',
+      height: 200,
+      resizeMode: 'cover',
+    },
+    uploadPlaceholder: {
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.xl,
+    },
+    removeImageButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      marginBottom: Spacing.lg,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      backgroundColor: theme.error + '10',
+      borderRadius: BorderRadius.md,
+    },
     generateButton: {
       paddingVertical: Spacing.lg,
       paddingHorizontal: Spacing.xl,

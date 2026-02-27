@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
@@ -9,6 +10,7 @@ import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { Video, ResizeMode } from 'expo-av';
 import { createStyles } from './AvatarVideoStyles';
 import { Spacing } from '@/constants/theme';
+import { createFormDataFile } from '@/utils';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
 
@@ -43,6 +45,25 @@ export default function AvatarVideoScreen() {
   const [duration, setDuration] = useState('5');
   const [loading, setLoading] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [customAvatarImage, setCustomAvatarImage] = useState<string | null>(null);
+
+  const handlePickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('提示', '需要相册权限才能选择图片');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setCustomAvatarImage(result.assets[0].uri);
+    }
+  };
 
   const handleGenerate = async () => {
     if (!dialogue.trim()) {
@@ -52,18 +73,24 @@ export default function AvatarVideoScreen() {
 
     setLoading(true);
     try {
+      const formData = new FormData();
+
+      // 添加基本字段
+      formData.append('userId', 'demo-user-123');
+      formData.append('avatarStyle', avatarStyle);
+      formData.append('avatarDescription', avatarDescription);
+      formData.append('dialogue', dialogue);
+      formData.append('duration', duration);
+
+      // 如果有自定义图片，上传图片
+      if (customAvatarImage) {
+        const file = await createFormDataFile(customAvatarImage, 'avatar.jpg', 'image/jpeg');
+        formData.append('avatarImage', file as any);
+      }
+
       const response = await fetch(`${API_BASE_URL}/api/v1/video/avatar-video`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          userId: 'demo-user-123',
-          avatarStyle,
-          avatarDescription,
-          dialogue,
-          duration: parseInt(duration) || 5,
-        }),
+        body: formData, // 不设置 Content-Type，让浏览器自动设置
       });
 
       const data = await response.json();
@@ -157,6 +184,37 @@ export default function AvatarVideoScreen() {
             multiline
             numberOfLines={3}
           />
+
+          {/* 自定义形象上传 */}
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            自定义形象（可选）
+          </ThemedText>
+          <TouchableOpacity
+            style={[styles.uploadButton, { borderColor: theme.border }]}
+            onPress={handlePickImage}
+          >
+            {customAvatarImage ? (
+              <Image source={{ uri: customAvatarImage }} style={styles.uploadedImage} />
+            ) : (
+              <View style={styles.uploadPlaceholder}>
+                <FontAwesome6 name="cloud-arrow-up" size={32} color={theme.textMuted} />
+                <ThemedText variant="caption" color={theme.textMuted} style={{ marginTop: Spacing.sm }}>
+                  点击上传自定义形象图片
+                </ThemedText>
+              </View>
+            )}
+          </TouchableOpacity>
+          {customAvatarImage && (
+            <TouchableOpacity
+              style={styles.removeImageButton}
+              onPress={() => setCustomAvatarImage(null)}
+            >
+              <FontAwesome6 name="trash" size={14} color={theme.error} />
+              <ThemedText variant="caption" color={theme.error} style={{ marginLeft: 4 }}>
+                移除图片
+              </ThemedText>
+            </TouchableOpacity>
+          )}
 
           <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
             数字人台词（必填）

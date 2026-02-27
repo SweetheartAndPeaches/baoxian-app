@@ -1,0 +1,283 @@
+import React, { useState } from 'react';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { Screen } from '@/components/Screen';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { FontAwesome6 } from '@expo/vector-icons';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { createStyles } from './WechatCopyStyles';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
+
+const COPY_TYPES = [
+  {
+    id: 'moments',
+    name: '朋友圈',
+    description: '适合图文分享，配图+短文案',
+    icon: 'users',
+  },
+  {
+    id: 'group',
+    name: '微信群发',
+    description: '适合群聊推广，简洁有力',
+    icon: 'paper-plane',
+  },
+  {
+    id: 'article',
+    name: '公众号',
+    description: '适合长文内容，专业详细',
+    icon: 'newspaper',
+  },
+];
+
+export default function WechatCopyScreen() {
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useSafeRouter();
+  const [copyType, setCopyType] = useState('moments');
+  const [productName, setProductName] = useState('');
+  const [keywords, setKeywords] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [copy, setCopy] = useState<any>(null);
+
+  const handleGenerate = async () => {
+    if (!productName.trim() && !keywords.trim()) {
+      Alert.alert('提示', '请输入产品名称或关键词');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/content/wechat-copy`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: 'demo-user-123',
+          copyType,
+          productName,
+          keywords,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setCopy(data.copy);
+      } else {
+        Alert.alert('错误', data.error || '生成失败');
+      }
+    } catch (error: any) {
+      Alert.alert('错误', error.message || '网络请求失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getCopyTypeName = (typeId: string) => {
+    const type = COPY_TYPES.find(t => t.id === typeId);
+    return type?.name || typeId;
+  };
+
+  const getCopyTypeIcon = (typeId: string) => {
+    const type = COPY_TYPES.find(t => t.id === typeId);
+    return type?.icon || 'message';
+  };
+
+  const getCopyTypeDescription = (typeId: string) => {
+    const type = COPY_TYPES.find(t => t.id === typeId);
+    return type?.description || '';
+  };
+
+  return (
+    <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <ThemedView level="root" style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <FontAwesome6 name="arrow-left" size={20} color={theme.textPrimary} />
+          </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <ThemedText variant="h3" color={theme.textPrimary}>
+              微信文案生成
+            </ThemedText>
+            <ThemedText variant="caption" color={theme.textMuted}>
+              生成适合微信场景的文案
+            </ThemedText>
+          </View>
+        </ThemedView>
+
+        {/* Input Form */}
+        <ThemedView level="root" style={styles.form}>
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            文案类型
+          </ThemedText>
+          <View style={styles.copyTypes}>
+            {COPY_TYPES.map((type) => (
+              <TouchableOpacity
+                key={type.id}
+                style={[
+                  styles.copyTypeOption,
+                  copyType === type.id && {
+                    backgroundColor: theme.primary + '15',
+                    borderColor: theme.primary,
+                  },
+                ]}
+                onPress={() => setCopyType(type.id)}
+              >
+                <FontAwesome6
+                  name={type.icon as any}
+                  size={20}
+                  color={copyType === type.id ? theme.primary : theme.textSecondary}
+                />
+                <View style={styles.copyTypeContent}>
+                  <ThemedText
+                    variant="body"
+                    color={copyType === type.id ? theme.primary : theme.textPrimary}
+                  >
+                    {type.name}
+                  </ThemedText>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    {type.description}
+                  </ThemedText>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            产品名称（可选）
+          </ThemedText>
+          <TextInput
+            style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
+            placeholder="例如：百万医疗险、重疾险等"
+            placeholderTextColor={theme.textMuted}
+            value={productName}
+            onChangeText={setProductName}
+          />
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            关键词（至少填一个）
+          </ThemedText>
+          <TextInput
+            style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
+            placeholder="例如：健康保障、高性价比、理赔快速等"
+            placeholderTextColor={theme.textMuted}
+            value={keywords}
+            onChangeText={setKeywords}
+            multiline
+            numberOfLines={3}
+          />
+
+          <TouchableOpacity
+            style={[styles.generateButton, { backgroundColor: theme.primary }]}
+            onPress={handleGenerate}
+            disabled={loading}
+          >
+            {loading ? (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成中...
+              </ThemedText>
+            ) : (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成文案
+              </ThemedText>
+            )}
+          </TouchableOpacity>
+        </ThemedView>
+
+        {/* Result */}
+        {copy && (
+          <ThemedView level="root" style={styles.result}>
+            <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultTitle}>
+              生成的文案
+            </ThemedText>
+
+            <ThemedView level="default" style={styles.copyCard}>
+              {/* Type Badge */}
+              <View style={styles.typeBadge}>
+                <FontAwesome6 name={getCopyTypeIcon(copyType) as any} size={14} color={theme.primary} />
+                <ThemedText variant="caption" color={theme.primary} style={{ marginLeft: 4 }}>
+                  {getCopyTypeName(copyType)}
+                </ThemedText>
+              </View>
+
+              {/* Title */}
+              {copy.title && (
+                <ThemedText variant="h4" color={theme.textPrimary} style={styles.copyTitle}>
+                  {copy.title}
+                </ThemedText>
+              )}
+
+              {/* Opening */}
+              {copy.opening && (
+                <View style={styles.section}>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    开场白
+                  </ThemedText>
+                  <ThemedText variant="body" color={theme.textSecondary} style={styles.sectionContent}>
+                    {copy.opening}
+                  </ThemedText>
+                </View>
+              )}
+
+              {/* Main Content */}
+              {copy.content && (
+                <View style={styles.section}>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    正文
+                  </ThemedText>
+                  <ThemedText variant="body" color={theme.textSecondary} style={styles.sectionContent}>
+                    {copy.content}
+                  </ThemedText>
+                </View>
+              )}
+
+              {/* Highlights */}
+              {copy.highlights && copy.highlights.length > 0 && (
+                <View style={styles.section}>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    核心亮点
+                  </ThemedText>
+                  <View style={styles.highlights}>
+                    {copy.highlights.map((highlight: string, index: number) => (
+                      <View key={index} style={styles.highlightItem}>
+                        <FontAwesome6 name="check" size={12} color={theme.primary} />
+                        <ThemedText variant="body" color={theme.textSecondary} style={{ marginLeft: 8 }}>
+                          {highlight}
+                        </ThemedText>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* Call to Action */}
+              {copy.callToAction && (
+                <View style={styles.callToAction}>
+                  <FontAwesome6 name="hand-pointer" size={16} color={theme.primary} />
+                  <ThemedText variant="body" color={theme.primary} style={{ marginLeft: 8 }}>
+                    {copy.callToAction}
+                  </ThemedText>
+                </View>
+              )}
+
+              {/* Tips */}
+              {copy.tips && (
+                <View style={styles.tipsSection}>
+                  <FontAwesome6 name="lightbulb" size={14} color={theme.primary} />
+                  <ThemedText variant="caption" color={theme.textMuted} style={{ marginLeft: 8 }}>
+                    💡 {copy.tips}
+                  </ThemedText>
+                </View>
+              )}
+            </ThemedView>
+          </ThemedView>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+import { useMemo } from 'react';

@@ -32,11 +32,13 @@ async function checkGenerationLimit(
       if (contentType === 'video') limit = 5;
       else if (contentType === 'poster') limit = 10;
       else if (contentType === 'xiaohongshu') limit = 10;
+      else if (contentType === 'wechat') limit = 10;
       break;
     case 'personal':
       if (contentType === 'video') limit = 50;
       else if (contentType === 'poster') limit = 100;
       else if (contentType === 'xiaohongshu') limit = 100;
+      else if (contentType === 'wechat') limit = 100;
       break;
     case 'enterprise':
       limit = 999999; // 企业版无限制
@@ -434,6 +436,151 @@ router.get('/:userId/history', async (req, res) => {
   } catch (error: any) {
     console.error('Get history error:', error);
     res.status(500).json({ error: error.message || '获取历史记录失败' });
+  }
+});
+
+// AI生成微信文案
+router.post('/wechat-copy', async (req, res) => {
+  try {
+    const { userId, copyType, productName, keywords } = req.body;
+
+    if (!userId || !copyType || !keywords) {
+      return res.status(400).json({ error: 'userId、copyType和keywords不能为空' });
+    }
+
+    const client = getSupabaseClient();
+
+    // 检查生成次数限制（使用xiaohongshu的限制）
+    const limitCheck = await checkGenerationLimit(userId, 'xiaohongshu', client);
+    if (!limitCheck.allowed) {
+      return res.status(429).json({
+        error: '已达到本月生成次数上限',
+        remaining: limitCheck.remaining,
+        limit: limitCheck.limit,
+      });
+    }
+
+    // 调用LLM生成文案
+    const customHeaders = HeaderUtils.extractForwardHeaders(req.headers as Record<string, string>);
+    const config = new Config();
+    const llmClient = new LLMClient(config, customHeaders);
+
+    // 根据文案类型定制提示词
+    const getSystemPrompt = (type: string) => {
+      const basePrompt = `你是一个专业的微信保险文案创作专家。请根据用户选择的内容类型、产品名称和关键词，生成适合微信场景的文案。`;
+
+      if (type === 'moments') {
+        return `${basePrompt}
+
+朋友圈文案特点：
+- 简短精炼，通常150-300字
+- 适合配图发布
+- 要有温度，体现专业性和亲和力
+- 避免过度营销，更像是朋友分享
+
+输出格式（JSON）：
+{
+  "title": "吸睛的标题（可选）",
+  "opening": "开场白（1-2句，引起注意）",
+  "content": "核心内容（100-200字，突出产品优势）",
+  "highlights": ["亮点1", "亮点2", "亮点3"],
+  "callToAction": "行动号召（如：有兴趣的私聊我）",
+  "tips": "发布建议（如：建议配图：产品宣传图或生活照）"
+}`;
+      } else if (type === 'group') {
+        return `${basePrompt}
+
+群发文案特点：
+- 更加简洁有力，100-200字
+- 突出核心卖点和优惠
+- 明确的行动号召
+- 适合快速浏览
+
+输出格式（JSON）：
+{
+  "title": "简短标题",
+  "opening": "开场（一句话吸引注意）",
+  "content": "核心卖点（2-3个要点）",
+  "highlights": ["亮点1", "亮点2"],
+  "callToAction": "行动号召（如：名额有限，先到先得）",
+  "tips": "群发建议（如：避免在深夜群发）"
+}`;
+      } else if (type === 'article') {
+        return `${basePrompt}
+
+公众号文案特点：
+- 专业详细，通常300-800字
+- 结构清晰，有层次感
+- 可以使用小标题分段
+- 可以加入数据和案例支撑
+
+输出格式（JSON）：
+{
+  "title": "专业标题（15-30字）",
+  "opening": "引言（1-2段，引出话题）",
+  "content": "正文内容（可包含2-3个小标题，每个小标题下100-200字）",
+  "highlights": ["数据支持", "案例1", "案例2"],
+  "callToAction": "行动号召（如：点击下方了解更多）",
+  "tips": "排版建议（如：建议使用加粗突出重点）"
+}`;
+      }
+
+      return basePrompt;
+    };
+
+    const systemPrompt = getSystemPrompt(copyType);
+    const userPrompt = productName
+      ? `请生成一条"${copyType}"类型的微信文案，产品：${productName}，关键词：${keywords}`
+      : `请生成一条"${copyType}"类型的微信文案，关键词：${keywords}`;
+
+    const messages = [
+      { role: 'system' as const, content: systemPrompt },
+      { role: 'user' as const, content: userPrompt },
+    ];
+
+    const response = await llmClient.invoke(messages, {
+      temperature: 0.7,
+      model: 'doubao-seed-1-8-251228',
+    });
+
+    // 解析生成的文案
+    let copyData;
+    try {
+      const jsonMatch = response.content.match(/\{[\s\S]*\}/);
+      copyData = JSON.parse(jsonMatch ? jsonMatch[0] : response.content);
+    } catch {
+      copyData = { raw: response.content };
+    }
+
+    // 判断是否需要添加水印
+    const { data: user } = await client
+      .from('users')
+      .select('subscription_type')
+      .eq('id', userId)
+      .single();
+    const hasWatermark = user?.subscription_type === 'free';
+
+    // 记录生成历史
+    await client.from('content_records').insert({
+      user_id: userId,
+      content_type: 'wechat',
+      prompt: `${copyType}:${productName || ''}:${keywords}`,
+      result_data: copyData,
+      has_watermark: hasWatermark,
+    });
+
+    // 更新生成次数
+    await updateGenerationLimit(userId, 'xiaohongshu', client);
+
+    res.json({
+      success: true,
+      copy: copyData,
+      hasWatermark,
+      remaining: limitCheck.remaining - 1,
+    });
+  } catch (error: any) {
+    console.error('Wechat copy generation error:', error);
+    res.status(500).json({ error: error.message || '生成文案失败' });
   }
 });
 

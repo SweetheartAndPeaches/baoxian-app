@@ -41,6 +41,15 @@ export default function CreateScreen() {
       route: '/create/xiaohongshu',
       features: ['平台风格', 'emoji优化', '话题标签'],
     },
+    {
+      id: 'wechat-copy',
+      title: '微信文案',
+      description: '生成适合朋友圈、群发、公众号的专业文案',
+      icon: 'comments',
+      color: '#07C160',
+      route: '/create/wechat-copy',
+      features: ['多场景适配', '专业规范', '转化导向'],
+    },
   ];
 
   return (

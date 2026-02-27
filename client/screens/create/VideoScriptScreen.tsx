@@ -1,0 +1,158 @@
+import React, { useState } from 'react';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { Screen } from '@/components/Screen';
+import { ThemedText } from '@/components/ThemedText';
+import { ThemedView } from '@/components/ThemedView';
+import { FontAwesome6 } from '@expo/vector-icons';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { createStyles } from './VideoScriptStyles';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
+
+export default function VideoScriptScreen() {
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useSafeRouter();
+  const [topic, setTopic] = useState('');
+  const [productLink, setProductLink] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [script, setScript] = useState<any>(null);
+
+  const handleGenerate = async () => {
+    if (!topic.trim()) {
+      Alert.alert('提示', '请输入主题');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/content/video-script`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: 'demo-user-123',
+          topic,
+          productLink: productLink.trim() || undefined,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setScript(data.script);
+      } else {
+        Alert.alert('错误', data.error || '生成失败');
+      }
+    } catch (error: any) {
+      Alert.alert('错误', error.message || '网络请求失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <ThemedView level="root" style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <FontAwesome6 name="arrow-left" size={20} color={theme.textPrimary} />
+          </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <ThemedText variant="h3" color={theme.textPrimary}>
+              短视频脚本生成
+            </ThemedText>
+            <ThemedText variant="caption" color={theme.textMuted}>
+              AI自动生成30-60秒专业脚本
+            </ThemedText>
+          </View>
+        </ThemedView>
+
+        {/* Input Form */}
+        <ThemedView level="root" style={styles.form}>
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            视频主题 *
+          </ThemedText>
+          <TextInput
+            style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
+            placeholder="例如：重疾险推广、养老规划等"
+            placeholderTextColor={theme.textMuted}
+            value={topic}
+            onChangeText={setTopic}
+            multiline
+            numberOfLines={3}
+          />
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            产品链接（可选）
+          </ThemedText>
+          <TextInput
+            style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
+            placeholder="输入产品链接，AI将根据产品信息生成更精准的脚本"
+            placeholderTextColor={theme.textMuted}
+            value={productLink}
+            onChangeText={setProductLink}
+          />
+
+          <TouchableOpacity
+            style={[styles.generateButton, { backgroundColor: theme.primary }]}
+            onPress={handleGenerate}
+            disabled={loading}
+          >
+            {loading ? (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成中...
+              </ThemedText>
+            ) : (
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                生成脚本
+              </ThemedText>
+            )}
+          </TouchableOpacity>
+        </ThemedView>
+
+        {/* Result */}
+        {script && (
+          <ThemedView level="root" style={styles.result}>
+            <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultTitle}>
+              生成的脚本
+            </ThemedText>
+
+            <ThemedView level="default" style={styles.scriptCard}>
+              <ThemedText variant="h4" color={theme.textPrimary}>
+                {script.title || '视频标题'}
+              </ThemedText>
+              <ThemedText variant="caption" color={theme.textMuted} style={styles.duration}>
+                时长：{script.duration || '60秒'}
+              </ThemedText>
+
+              {script.sections?.map((section: any, index: number) => (
+                <View key={index} style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <FontAwesome6 name="play" size={16} color={theme.primary} />
+                    <ThemedText variant="body" color={theme.textPrimary} style={styles.sectionType}>
+                      {section.type === 'opening' ? '开头吸引' : section.type === 'product' ? '产品亮点' : '结尾引导'}
+                    </ThemedText>
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      ({section.duration}秒)
+                    </ThemedText>
+                  </View>
+                  <ThemedText variant="body" color={theme.textSecondary} style={styles.sectionText}>
+                    台词：{section.text}
+                  </ThemedText>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    画面：{section.visual}
+                  </ThemedText>
+                </View>
+              ))}
+            </ThemedView>
+          </ThemedView>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+import { useMemo } from 'react';

@@ -97,7 +97,30 @@ router.get('/:orderId', async (req, res) => {
       return res.status(404).json({ error: '订单不存在' });
     }
 
-    res.json({ order: data });
+    // 如果订单状态为 pending，生成支付链接
+    let paymentResult = null;
+    if (data.status === 'pending') {
+      if (data.payment_method === 'alipay') {
+        const alipayResult = await createAlipayOrder({
+          orderId: data.id,
+          amount: data.amount,
+          subject: getSubscriptionName(data.subscription_type) + '订阅',
+          body: 'AI保险展业助手-' + getSubscriptionName(data.subscription_type),
+          userId: data.user_id,
+        });
+        paymentResult = { type: 'alipay', payUrl: alipayResult.payUrl, orderStr: alipayResult.orderStr };
+      } else if (data.payment_method === 'wechat') {
+        const wechatResult = await createWechatOrder({
+          orderId: data.id,
+          amount: data.amount,
+          description: getSubscriptionName(data.subscription_type) + '订阅',
+          userId: data.user_id,
+        });
+        paymentResult = { type: 'wechat', codeUrl: wechatResult.codeUrl };
+      }
+    }
+
+    res.json({ order: data, payment: paymentResult });
   } catch (error: any) {
     console.error('Get order error:', error);
     res.status(500).json({ error: error.message || '获取订单详情失败' });

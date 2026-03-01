@@ -45,6 +45,7 @@ export default function UpgradeScreen() {
         orderId: orderData.order.id,
         amount: amount.toString(),
         subscriptionType: planId,
+        userId: 'demo-user-123',
       });
     } catch (error: any) {
       Alert.alert('错误', error.message || '创建订单失败');

@@ -96,14 +96,16 @@ export default function PaymentScreen() {
 
   const fetchOrderDetails = async (orderId: string) => {
     try {
+      console.log('获取订单详情:', orderId);
       const response = await fetch(`${API_BASE_URL}/api/v1/orders/${orderId}`);
       const data = await response.json();
+      console.log('订单详情响应:', data);
+
       if (data.order) {
         setOrder(data.order);
-        // 从订单创建时的响应中获取支付数据
-        // 这里需要重新创建订单来获取支付链接（实际应用中应该从后端返回）
-        if (!paymentData) {
-          await createOrderAndFetchPaymentData();
+        // 获取支付数据
+        if (data.payment) {
+          setPaymentData(data.payment);
         }
       }
     } catch (error) {
@@ -115,7 +117,17 @@ export default function PaymentScreen() {
   const createOrderAndFetchPaymentData = async () => {
     try {
       const userId = params.userId || await AsyncStorage.getItem('userId');
-      if (!userId) return;
+      if (!userId) {
+        Alert.alert('错误', '用户信息不存在，请重新登录');
+        return;
+      }
+
+      console.log('创建订单:', {
+        userId,
+        subscriptionType,
+        amount,
+        paymentMethod,
+      });
 
       const response = await fetch(`${API_BASE_URL}/api/v1/orders`, {
         method: 'POST',
@@ -129,14 +141,21 @@ export default function PaymentScreen() {
       });
 
       const data = await response.json();
-      if (data.success && data.payment) {
-        setPaymentData(data.payment);
+      console.log('创建订单响应:', data);
+
+      if (data.success) {
+        if (data.payment) {
+          setPaymentData(data.payment);
+        }
         if (data.order) {
           setOrder(data.order);
         }
+      } else {
+        Alert.alert('错误', data.error || '创建订单失败');
       }
     } catch (error) {
       console.error('创建订单失败:', error);
+      Alert.alert('错误', '创建订单失败，请重试');
     }
   };
 
@@ -154,21 +173,44 @@ export default function PaymentScreen() {
 
       if (!userId) {
         Alert.alert('错误', '用户信息不存在，请重新登录');
+        setLoading(false);
         return;
       }
 
+      // 如果没有支付数据，先获取订单详情
+      if (!paymentData) {
+        console.log('支付数据不存在，正在获取订单详情...');
+        if (params.orderId) {
+          await fetchOrderDetails(params.orderId);
+        } else {
+          await createOrderAndFetchPaymentData();
+        }
+
+        // 等待一下，确保 paymentData 已更新
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+
+      // 再次检查支付数据
+      if (!paymentData) {
+        Alert.alert('错误', '获取支付信息失败，请重试');
+        setLoading(false);
+        return;
+      }
+
+      console.log('支付数据:', paymentData);
+
       // Web 端：打开支付链接
       if (Platform.OS === 'web') {
-        if (paymentData) {
-          const url = paymentMethod === 'alipay' ? paymentData.payUrl : paymentData.codeUrl;
-          const result = await payWithWeb(url);
-          if (result.success) {
-            // 开始轮询支付状态
-            startPollingPaymentStatus();
-            Alert.alert('提示', '请在打开的页面完成支付');
-          } else {
-            Alert.alert('错误', result.error || '打开支付页面失败');
-          }
+        const url = paymentMethod === 'alipay' ? paymentData.payUrl : paymentData.codeUrl;
+        console.log('打开支付链接:', url);
+
+        const result = await payWithWeb(url);
+        if (result.success) {
+          // 开始轮询支付状态
+          startPollingPaymentStatus();
+          Alert.alert('提示', '请在打开的页面完成支付');
+        } else {
+          Alert.alert('错误', result.error || '打开支付页面失败');
         }
       } else {
         // 移动端：调用原生支付 SDK

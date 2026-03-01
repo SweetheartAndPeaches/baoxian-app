@@ -136,7 +136,23 @@ export default function AvatarVideoScreen() {
         body: formData, // 不设置 Content-Type，让浏览器自动设置
       });
 
+      // 检查HTTP状态码
+      if (!response.ok) {
+        let errorMessage = `请求失败，状态码: ${response.status}`;
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+          // 如果无法解析JSON，使用默认错误信息
+        }
+        Alert.alert('错误', errorMessage);
+        setLoading(false);
+        return;
+      }
+
       const data = await response.json();
+      console.log('API Response:', data); // 添加日志
+
       if (data.success) {
         setVideoUrl(data.videoUrl);
         fetchLimits();
@@ -145,6 +161,7 @@ export default function AvatarVideoScreen() {
         Alert.alert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
+      console.error('生成视频时出错:', error); // 添加错误日志
       Alert.alert('错误', error.message || '网络请求失败');
     } finally {
       setLoading(false);

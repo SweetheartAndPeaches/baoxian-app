@@ -118,10 +118,10 @@ async function uploadImageToObjectStorage(buffer: Buffer, filename: string, mime
       contentType: mimetype,
     });
 
-    // 生成签名 URL（有效期 1 小时）
+    // 生成签名 URL（有效期 24 小时）
     const signedUrl = await storage.generatePresignedUrl({
       key: fileKey,
-      expireTime: 3600,
+      expireTime: 86400, // 24 小时
     });
 
     return signedUrl;

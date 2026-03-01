@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getSupabaseClient } from '../storage/database/supabase-client';
-import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import { LLMClient, Config, HeaderUtils, ImageGenerationClient } from 'coze-coding-dev-sdk';
 
 const router = Router();
 
@@ -373,7 +373,7 @@ router.post('/xiaohongshu-copy', async (req, res) => {
 // AI生成海报文案
 router.post('/poster-copy', async (req, res) => {
   try {
-    const { userId, productName, theme, style } = req.body;
+    const { userId, productName, theme, style, length = 'medium' } = req.body;
 
     if (!userId || !productName) {
       return res.status(400).json({ error: 'userId和productName不能为空' });
@@ -396,6 +396,20 @@ router.post('/poster-copy', async (req, res) => {
     const config = new Config();
     const llmClient = new LLMClient(config, customHeaders);
 
+    // 根据字数长度生成不同的提示词
+    const getLengthPrompt = (len: string) => {
+      switch (len) {
+        case 'short':
+          return '50-80字，非常简洁，只保留核心卖点';
+        case 'long':
+          return '200-300字，详细介绍产品优势、保障内容、适用人群';
+        default:
+          return '100-150字，内容适中，突出重点';
+      }
+    };
+
+    const lengthPrompt = getLengthPrompt(length);
+
     const systemPrompt = `你是一个专业的保险海报文案创作专家。请根据产品名称和主题，生成海报文案。
 
 文案风格：
@@ -405,11 +419,11 @@ router.post('/poster-copy', async (req, res) => {
 
 输出格式（JSON）：
 {
-  "title": "主标题（简短有力）",
-  "subtitle": "副标题（补充说明）",
-  "content": "正文（核心卖点，2-3点）",
-  "callToAction": "行动号召（如：立即咨询）",
-  "slogan": "口号（可选）"
+  "title": "主标题（简短有力，8-12字）",
+  "subtitle": "副标题（补充说明，10-20字）",
+  "content": "正文（核心卖点，${lengthPrompt}）",
+  "callToAction": "行动号召（如：立即咨询，4-8字）",
+  "slogan": "口号（可选，8-12字）"
 }
 
 写作要求：
@@ -419,8 +433,8 @@ router.post('/poster-copy', async (req, res) => {
 - 避免夸大宣传，合规优先`;
 
     const userPrompt = style
-      ? `请为产品"${productName}"生成海报文案，主题：${theme}，风格：${style}`
-      : `请为产品"${productName}"生成海报文案，主题：${theme}`;
+      ? `请为产品"${productName}"生成海报文案，主题：${theme}，风格：${style}，长度要求：${lengthPrompt}`
+      : `请为产品"${productName}"生成海报文案，主题：${theme}，长度要求：${lengthPrompt}`;
 
     const messages = [
       { role: 'system' as const, content: systemPrompt },
@@ -441,6 +455,39 @@ router.post('/poster-copy', async (req, res) => {
       copyData = { raw: response.content };
     }
 
+    // 生成海报背景图
+    let backgroundImageUrl = '';
+    try {
+      const imageClient = new ImageGenerationClient(config, customHeaders);
+
+      // 根据风格生成不同的背景提示词
+      const getBackgroundPrompt = (posterStyle: string, product: string) => {
+        const styleMap: Record<string, string> = {
+          warm: `温馨的保险海报背景，${product}，家庭保障主题，暖色调，柔和的光线，温馨的家庭场景，专业保险插画风格，高质量，1080x1920竖版`,
+          professional: `专业的保险海报背景，${product}，商务风格，深色调，简洁大气，现代化设计，专业金融插画，高质量，1080x1920竖版`,
+          urgent: `紧迫感的保险海报背景，${product}，限时活动主题，醒目的色彩，动态感强，吸引注意力，营销风格，高质量，1080x1920竖版`,
+        };
+        return styleMap[posterStyle] || `专业的保险海报背景，${product}，简洁大气，现代设计风格，高质量，1080x1920竖版`;
+      };
+
+      const backgroundPrompt = getBackgroundPrompt(style || 'warm', productName);
+
+      // 生成图片
+      const imageResponse = await imageClient.generate({
+        prompt: backgroundPrompt,
+        size: '1080x1920', // 9:16 竖版海报比例
+        responseFormat: 'url',
+      });
+
+      const helper = imageClient.getResponseHelper(imageResponse);
+      if (helper.success && helper.imageUrls.length > 0) {
+        backgroundImageUrl = helper.imageUrls[0];
+      }
+    } catch (imageError) {
+      console.error('Background image generation error:', imageError);
+      // 图片生成失败不影响文案返回
+    }
+
     // 判断是否需要添加水印
     const { data: user } = await client
       .from('users')
@@ -453,8 +500,11 @@ router.post('/poster-copy', async (req, res) => {
     await client.from('content_records').insert({
       user_id: userId,
       content_type: 'poster',
-      prompt: `${productName}:${theme}`,
-      result_data: copyData,
+      prompt: `${productName}:${theme}:${style}:${length}`,
+      result_data: {
+        ...copyData,
+        backgroundImageUrl,
+      },
       has_watermark: hasWatermark,
     });
 
@@ -463,7 +513,10 @@ router.post('/poster-copy', async (req, res) => {
 
     res.json({
       success: true,
-      copy: copyData,
+      copy: {
+        ...copyData,
+        backgroundImageUrl,
+      },
       hasWatermark,
       remaining: limitCheck.remaining - 1,
     });

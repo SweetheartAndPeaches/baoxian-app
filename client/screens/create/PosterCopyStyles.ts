@@ -62,6 +62,22 @@ export const createStyles = (theme: Theme) => {
     resultTitle: {
       fontWeight: '600',
     },
+    posterPreview: {
+      gap: Spacing.md,
+    },
+    posterImage: {
+      width: '100%',
+      aspectRatio: 9 / 16,
+      borderRadius: BorderRadius.lg,
+    },
+    downloadButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: Spacing.md,
+      backgroundColor: theme.primary,
+      borderRadius: BorderRadius.lg,
+    },
     copyCard: {
       padding: Spacing.lg,
       borderRadius: BorderRadius.lg,

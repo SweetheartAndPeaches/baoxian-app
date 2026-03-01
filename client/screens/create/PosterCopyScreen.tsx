@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
@@ -16,6 +16,12 @@ const STYLE_OPTIONS = [
   { id: 'urgent', name: '紧迫感', description: '强调时间窗口，适合活动' },
 ];
 
+const LENGTH_OPTIONS = [
+  { id: 'short', name: '短文案', description: '50-80字，简洁有力', words: '50-80字' },
+  { id: 'medium', name: '中文案', description: '100-150字，内容丰富', words: '100-150字' },
+  { id: 'long', name: '长文案', description: '200-300字，详细介绍', words: '200-300字' },
+];
+
 export default function PosterCopyScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -23,6 +29,7 @@ export default function PosterCopyScreen() {
   const [productName, setProductName] = useState('');
   const [posterTheme, setPosterTheme] = useState('');
   const [selectedStyle, setSelectedStyle] = useState('warm');
+  const [selectedLength, setSelectedLength] = useState('medium');
   const [loading, setLoading] = useState(false);
   const [copy, setCopy] = useState<any>(null);
 
@@ -44,6 +51,7 @@ export default function PosterCopyScreen() {
           productName,
           theme: posterTheme || '产品推广',
           style: selectedStyle,
+          length: selectedLength,
         }),
       });
 
@@ -135,6 +143,39 @@ export default function PosterCopyScreen() {
             ))}
           </View>
 
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            文案长度
+          </ThemedText>
+          <View style={styles.styleOptions}>
+            {LENGTH_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.id}
+                style={[
+                  styles.styleOption,
+                  selectedLength === option.id && {
+                    backgroundColor: theme.primary + '15',
+                    borderColor: theme.primary,
+                  },
+                ]}
+                onPress={() => setSelectedLength(option.id)}
+              >
+                <FontAwesome6
+                  name="circle-check"
+                  size={16}
+                  color={selectedLength === option.id ? theme.primary : theme.textMuted}
+                />
+                <View style={styles.styleOptionContent}>
+                  <ThemedText variant="body" color={theme.textPrimary}>
+                    {option.name}
+                  </ThemedText>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    {option.description}
+                  </ThemedText>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <TouchableOpacity
             style={[styles.generateButton, { backgroundColor: theme.primary }]}
             onPress={handleGenerate}
@@ -156,8 +197,31 @@ export default function PosterCopyScreen() {
         {copy && (
           <ThemedView level="root" style={styles.result}>
             <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultTitle}>
-              生成的文案
+              生成的海报
             </ThemedText>
+
+            {/* 海报背景图预览 */}
+            {copy.backgroundImageUrl && (
+              <View style={styles.posterPreview}>
+                <Image
+                  source={{ uri: copy.backgroundImageUrl }}
+                  style={styles.posterImage}
+                  resizeMode="cover"
+                />
+                <TouchableOpacity
+                  style={styles.downloadButton}
+                  onPress={() => {
+                    // TODO: 实现下载功能
+                    Alert.alert('提示', '背景图已生成，可以用于设计海报');
+                  }}
+                >
+                  <FontAwesome6 name="download" size={16} color={theme.buttonPrimaryText} />
+                  <ThemedText variant="body" color={theme.buttonPrimaryText} style={{ marginLeft: 6 }}>
+                    下载背景图
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
+            )}
 
             <ThemedView level="default" style={styles.copyCard}>
               <ThemedText variant="h3" color={theme.textPrimary} style={styles.copyTitle}>

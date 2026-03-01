@@ -76,6 +76,18 @@ export const createStyles = (theme: Theme) => {
     taskList: {
       gap: Spacing.md,
     },
+    loadingContainer: {
+      padding: Spacing.xl,
+      alignItems: 'center',
+    },
+    emptyContainer: {
+      padding: Spacing['2xl'],
+      alignItems: 'center',
+      gap: Spacing.md,
+    },
+    emptyText: {
+      marginTop: Spacing.xs,
+    },
     taskItem: {
       flexDirection: 'row',
       alignItems: 'center',

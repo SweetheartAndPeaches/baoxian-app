@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -10,17 +10,52 @@ import { createStyles } from './styles';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
 
+interface RecentTask {
+  id: string;
+  name: string;
+  icon: string;
+  title: string;
+  createdAt: string;
+}
+
 export default function HomeScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
   const [userId] = useState('demo-user-123');
-  const [userSubscription] = useState('free');
+  const [userSubscription, setUserSubscription] = useState('free');
+  const [recentTasks, setRecentTasks] = useState<RecentTask[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // 获取用户订阅类型和最近生成记录
+  useEffect(() => {
+    fetchUserData();
+  }, []);
+
+  const fetchUserData = async () => {
+    try {
+      // 获取用户订阅类型
+      const limitsResponse = await fetch(`${API_BASE_URL}/api/v1/users/${userId}/limits`);
+      const limitsData = await limitsResponse.json();
+      if (limitsData.subscriptionType) {
+        setUserSubscription(limitsData.subscriptionType);
+      }
+
+      // 获取最近生成记录
+      const historyResponse = await fetch(`${API_BASE_URL}/api/v1/content/${userId}/history?limit=5`);
+      const historyData = await historyResponse.json();
+      setRecentTasks(historyData.records || []);
+    } catch (error) {
+      console.error('Failed to fetch user data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    // 刷新数据
+    await fetchUserData();
     setRefreshing(false);
   };
 
@@ -59,11 +94,19 @@ export default function HomeScreen() {
     },
   ];
 
-  const recentTasks = [
-    { id: 1, type: 'video-script', title: '重疾险推广脚本', time: '2小时前' },
-    { id: 2, type: 'xiaohongshu', title: '儿童教育金种草', time: '昨天' },
-    { id: 3, type: 'poster-copy', title: '意外险海报文案', time: '3天前' },
-  ];
+  // 格式化时间
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+    if (days === 0) return '今天';
+    if (days === 1) return '昨天';
+    if (days < 7) return `${days}天前`;
+
+    return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+  };
 
   return (
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
@@ -141,26 +184,41 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
           <View style={styles.taskList}>
-            {recentTasks.map((task) => (
-              <TouchableOpacity key={task.id} style={styles.taskItem}>
-                <View style={[styles.taskIcon, { backgroundColor: theme.primary + '15' }]}>
-                  <FontAwesome6
-                    name={task.type === 'video-script' ? 'video' : task.type === 'xiaohongshu' ? 'hashtag' : 'image'}
-                    size={20}
-                    color={theme.primary}
-                  />
-                </View>
-                <View style={styles.taskInfo}>
-                  <ThemedText variant="body" color={theme.textPrimary}>
-                    {task.title}
-                  </ThemedText>
-                  <ThemedText variant="caption" color={theme.textMuted}>
-                    {task.time}
-                  </ThemedText>
-                </View>
-                <FontAwesome6 name="chevron-right" size={16} color={theme.textMuted} />
-              </TouchableOpacity>
-            ))}
+            {loading ? (
+              <ThemedView level="default" style={styles.loadingContainer}>
+                <ThemedText variant="body" color={theme.textMuted}>
+                  加载中...
+                </ThemedText>
+              </ThemedView>
+            ) : recentTasks.length === 0 ? (
+              <ThemedView level="default" style={styles.emptyContainer}>
+                <FontAwesome6 name="clock-rotate-left" size={32} color={theme.textMuted} />
+                <ThemedText variant="caption" color={theme.textSecondary} style={styles.emptyText}>
+                  暂无生成记录
+                </ThemedText>
+              </ThemedView>
+            ) : (
+              recentTasks.map((task) => (
+                <TouchableOpacity key={task.id} style={styles.taskItem}>
+                  <View style={[styles.taskIcon, { backgroundColor: theme.primary + '15' }]}>
+                    <FontAwesome6
+                      name={task.icon as any}
+                      size={20}
+                      color={theme.primary}
+                    />
+                  </View>
+                  <View style={styles.taskInfo}>
+                    <ThemedText variant="body" color={theme.textPrimary}>
+                      {task.title}
+                    </ThemedText>
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      {formatDate(task.createdAt)}
+                    </ThemedText>
+                  </View>
+                  <FontAwesome6 name="chevron-right" size={16} color={theme.textMuted} />
+                </TouchableOpacity>
+              ))
+            )}
           </View>
         </ThemedView>
 
@@ -188,5 +246,3 @@ export default function HomeScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';

@@ -47,7 +47,7 @@ export default function CreateScreen() {
       description: '生成适合朋友圈、群发、公众号的专业文案',
       icon: 'comments',
       color: '#07C160',
-      route: '/create/avatar-video',
+      route: '/create/wechat-copy',
       features: ['多场景适配', '专业规范', '转化导向'],
     },
     {

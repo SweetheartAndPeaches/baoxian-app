@@ -35,11 +35,20 @@ const AVATAR_STYLES = [
   },
 ];
 
+const SCENE_OPTIONS = [
+  { id: 'office', name: '办公室', description: '专业商务场景，适合正式介绍', icon: 'building' },
+  { id: 'product', name: '产品展示', description: '产品特写，突出产品特点', icon: 'box-open' },
+  { id: 'interaction', name: '客户互动', description: '与客户交流，亲切互动', icon: 'comments' },
+  { id: 'family', name: '家庭场景', description: '温馨家庭，情感化表达', icon: 'house-chimney' },
+  { id: 'outdoor', name: '户外场景', description: '自然光线，真实感强', icon: 'tree' },
+];
+
 export default function AvatarVideoScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
   const [avatarStyle, setAvatarStyle] = useState('professional');
+  const [scene, setScene] = useState('office');
   const [avatarDescription, setAvatarDescription] = useState('');
   const [dialogue, setDialogue] = useState('');
   const [duration, setDuration] = useState('5');
@@ -78,6 +87,7 @@ export default function AvatarVideoScreen() {
       // 添加基本字段
       formData.append('userId', 'demo-user-123');
       formData.append('avatarStyle', avatarStyle);
+      formData.append('scene', scene);
       formData.append('avatarDescription', avatarDescription);
       formData.append('dialogue', dialogue);
       formData.append('duration', duration);
@@ -163,6 +173,37 @@ export default function AvatarVideoScreen() {
                   style={styles.styleOptionText}
                 >
                   {style.name}
+                </ThemedText>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
+            视频场景
+          </ThemedText>
+          <View style={styles.styleOptions}>
+            {SCENE_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.id}
+                style={[
+                  styles.styleOption,
+                  scene === option.id && styles.styleOptionSelected,
+                  { borderColor: scene === option.id ? theme.primary : theme.border },
+                ]}
+                onPress={() => setScene(option.id)}
+              >
+                <FontAwesome6
+                  name={option.icon as any}
+                  size={14}
+                  color={scene === option.id ? theme.primary : theme.textSecondary}
+                  style={{ marginRight: 4 }}
+                />
+                <ThemedText
+                  variant="caption"
+                  color={scene === option.id ? theme.primary : theme.textPrimary}
+                  style={styles.styleOptionText}
+                >
+                  {option.name}
                 </ThemedText>
               </TouchableOpacity>
             ))}

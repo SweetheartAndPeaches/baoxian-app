@@ -98,6 +98,19 @@ async function updateGenerationLimit(
   }
 }
 
+// 根据场景生成背景提示词
+function getScenePrompt(scene: string): string {
+  const sceneDescriptions: Record<string, string> = {
+    office: 'professional modern office environment with clean desk, blurred city skyline background, corporate atmosphere',
+    product: 'product showcase setup with dramatic lighting, clean background focusing on the speaker, professional presentation style',
+    interaction: 'warm conversational setting with comfortable seating, natural interaction space, approachable atmosphere',
+    family: 'cozy home environment with warm lighting, family-friendly background, comfortable and welcoming atmosphere',
+    outdoor: 'natural outdoor setting with soft sunlight, trees and greenery in background, authentic and fresh atmosphere',
+  };
+
+  return sceneDescriptions[scene] || 'professional environment';
+}
+
 // 根据数字人风格生成提示词
 function getAvatarPrompt(avatarStyle: string, description: string, dialogue: string): string {
   const styleDescriptions: Record<string, string> = {
@@ -122,6 +135,7 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
     // 从 FormData 中获取字段
     const userId = req.body.userId;
     const avatarStyle = req.body.avatarStyle;
+    const scene = req.body.scene || 'office';
     const avatarDescription = req.body.avatarDescription || '';
     const dialogue = req.body.dialogue;
     const duration = parseInt(req.body.duration) || 5;
@@ -132,6 +146,10 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
 
     if (!avatarStyle || !['professional', 'friendly', 'dynamic'].includes(avatarStyle)) {
       return res.status(400).json({ error: 'avatarStyle参数无效' });
+    }
+
+    if (!['office', 'product', 'interaction', 'family', 'outdoor'].includes(scene)) {
+      return res.status(400).json({ error: 'scene参数无效' });
     }
 
     const client = getSupabaseClient();
@@ -158,7 +176,9 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
     }
 
     // 构建提示词
-    const prompt = getAvatarPrompt(avatarStyle, avatarDescription, dialogue);
+    const avatarPrompt = getAvatarPrompt(avatarStyle, avatarDescription, dialogue);
+    const scenePrompt = getScenePrompt(scene);
+    const fullPrompt = `${avatarPrompt} Background: ${scenePrompt}`;
 
     // 调用视频生成SDK
     const customHeaders = HeaderUtils.extractForwardHeaders(req.headers as Record<string, string>);
@@ -168,7 +188,7 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
     const contentItems: any[] = [
       {
         type: 'text' as const,
-        text: prompt,
+        text: fullPrompt,
       },
     ];
 
@@ -212,9 +232,10 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
     await client.from('content_records').insert({
       user_id: userId,
       content_type: 'avatar_video',
-      prompt: `${avatarStyle}:${dialogue}`,
+      prompt: `${avatarStyle}:${scene}:${dialogue}`,
       result_data: {
         avatarStyle,
+        scene,
         avatarDescription,
         dialogue,
         videoUrl: response.videoUrl,

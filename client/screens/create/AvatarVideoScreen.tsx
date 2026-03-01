@@ -54,6 +54,12 @@ export default function AvatarVideoScreen() {
   const [duration, setDuration] = useState('5');
   const [loading, setLoading] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+
+  // 添加videoUrl状态变化的日志
+  useEffect(() => {
+    console.log('videoUrl状态变化:', videoUrl);
+  }, [videoUrl]);
+
   const [customAvatarImage, setCustomAvatarImage] = useState<string | null>(null);
   const [limits, setLimits] = useState<{ video: { used: number; limit: number } }>({ video: { used: 0, limit: 0 } });
 
@@ -154,10 +160,12 @@ export default function AvatarVideoScreen() {
       console.log('API Response:', data); // 添加日志
 
       if (data.success) {
+        console.log('设置videoUrl:', data.videoUrl); // 添加日志
         setVideoUrl(data.videoUrl);
         fetchLimits();
         Alert.alert('成功', '数字人视频生成完成');
       } else {
+        console.error('API返回失败:', data.error); // 添加日志
         Alert.alert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
@@ -376,13 +384,22 @@ export default function AvatarVideoScreen() {
 
             <View style={styles.videoPlayer}>
               {videoUrl ? (
-                <Video
-                  source={{ uri: videoUrl }}
-                  style={styles.video}
-                  useNativeControls
-                  resizeMode={ResizeMode.CONTAIN}
-                  shouldPlay={false}
-                />
+                <>
+                  <Video
+                    source={{ uri: videoUrl }}
+                    style={styles.video}
+                    useNativeControls
+                    resizeMode={ResizeMode.CONTAIN}
+                    shouldPlay={false}
+                    onError={(error) => {
+                      console.error('Video播放错误:', error);
+                      Alert.alert('错误', '视频播放失败');
+                    }}
+                  />
+                  <ThemedText variant="caption" color={theme.textMuted} style={{ marginTop: Spacing.sm, textAlign: 'center' }}>
+                    {videoUrl}
+                  </ThemedText>
+                </>
               ) : (
                 <View style={styles.placeholderContainer}>
                   <FontAwesome6 name="film" size={40} color={theme.textMuted} />

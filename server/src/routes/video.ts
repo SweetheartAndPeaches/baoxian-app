@@ -1,9 +1,18 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { VideoGenerationClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import { VideoGenerationClient, Config, HeaderUtils, S3Storage } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '../storage/database/supabase-client';
 
 const router = Router();
+
+// 对象存储实例
+const storage = new S3Storage({
+  endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
+  accessKey: '',
+  secretKey: '',
+  bucketName: process.env.COZE_BUCKET_NAME,
+  region: 'cn-beijing',
+});
 
 // 配置 multer 用于接收文件上传
 const upload = multer({
@@ -11,13 +20,27 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 限制 10MB
 });
 
-// 辅助函数：将图片上传到对象存储（这里简化处理，直接返回模拟URL）
-// 实际项目中应该集成对象存储服务（如阿里云OSS、腾讯云COS等）
+// 辅助函数：将图片上传到对象存储
 async function uploadImageToObjectStorage(buffer: Buffer, filename: string, mimetype: string): Promise<string> {
-  // TODO: 集成真实的对象存储服务
-  // 这里返回一个模拟的URL，实际使用时需要替换为真实的上传逻辑
-  const timestamp = Date.now();
-  return `https://example.com/uploads/${timestamp}-${filename}`;
+  try {
+    // 上传文件到对象存储
+    const fileKey = await storage.uploadFile({
+      fileContent: buffer,
+      fileName: `avatar-images/${filename}`,
+      contentType: mimetype,
+    });
+
+    // 生成签名 URL（有效期 1 小时）
+    const signedUrl = await storage.generatePresignedUrl({
+      key: fileKey,
+      expireTime: 3600,
+    });
+
+    return signedUrl;
+  } catch (error) {
+    console.error('上传图片到对象存储失败:', error);
+    throw new Error('图片上传失败');
+  }
 }
 
 // 检查用户生成次数限制（复用content.ts的逻辑）

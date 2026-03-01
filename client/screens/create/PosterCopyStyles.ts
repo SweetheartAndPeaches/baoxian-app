@@ -55,6 +55,42 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'center',
       marginTop: Spacing.sm,
     },
+    optionsContainer: {
+      gap: Spacing.md,
+    },
+    optionsTitle: {
+      fontWeight: '600',
+    },
+    optionsGrid: {
+      flexDirection: 'row',
+      gap: Spacing.md,
+      flexWrap: 'wrap',
+    },
+    optionCard: {
+      flex: 1,
+      minWidth: '45%',
+      padding: Spacing.md,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: BorderRadius.lg,
+      gap: Spacing.xs,
+    },
+    optionCardSelected: {
+      borderWidth: 2,
+    },
+    limitHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.sm,
+      justifyContent: 'center',
+      padding: Spacing.sm,
+      backgroundColor: theme.backgroundTertiary,
+      borderRadius: BorderRadius.md,
+    },
+    limitText: {
+      flex: 1,
+      textAlign: 'center',
+    },
     result: {
       marginTop: Spacing.xl,
       gap: Spacing.md,
@@ -107,6 +143,19 @@ export const createStyles = (theme: Theme) => {
       backgroundColor: theme.primary + '10',
       borderRadius: BorderRadius.lg,
       marginTop: Spacing.sm,
+    },
+    backgroundImage: {
+      width: '100%',
+      height: 200,
+      borderRadius: BorderRadius.md,
+      marginBottom: Spacing.md,
+    },
+    copyText: {
+      lineHeight: 24,
+      paddingVertical: Spacing.sm,
+    },
+    cta: {
+      fontWeight: 'bold',
     },
   });
 };

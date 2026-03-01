@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -32,10 +32,43 @@ export default function PosterCopyScreen() {
   const [selectedLength, setSelectedLength] = useState('medium');
   const [loading, setLoading] = useState(false);
   const [copy, setCopy] = useState<any>(null);
+  const [limits, setLimits] = useState<{ poster: { used: number; limit: number } }>({ poster: { used: 0, limit: 0 } });
+
+  useEffect(() => {
+    fetchLimits();
+  }, []);
+
+  const fetchLimits = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/users/demo-user-123/limits`);
+      const data = await response.json();
+      setLimits({
+        poster: { used: data.poster?.used || 0, limit: data.poster?.limit || 0 },
+      });
+    } catch (error) {
+      console.error('Failed to fetch limits:', error);
+    }
+  };
 
   const handleGenerate = async () => {
     if (!productName.trim()) {
       Alert.alert('提示', '请输入产品名称');
+      return;
+    }
+
+    // 检查生成次数限制
+    if (limits.poster.limit !== 999999 && limits.poster.used >= limits.poster.limit) {
+      Alert.alert(
+        '生成次数已达上限',
+        `您本月已使用 ${limits.poster.used}/${limits.poster.limit} 次海报文案生成额度。\n\n升级套餐即可解锁更多生成次数。`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '升级套餐',
+            onPress: () => router.push('/profile/upgrade'),
+          },
+        ]
+      );
       return;
     }
 
@@ -48,8 +81,8 @@ export default function PosterCopyScreen() {
         },
         body: JSON.stringify({
           userId: 'demo-user-123',
-          productName,
-          theme: posterTheme || '产品推广',
+          productName: productName.trim(),
+          theme: posterTheme.trim() || undefined,
           style: selectedStyle,
           length: selectedLength,
         }),
@@ -58,6 +91,7 @@ export default function PosterCopyScreen() {
       const data = await response.json();
       if (data.success) {
         setCopy(data.copy);
+        fetchLimits();
       } else {
         Alert.alert('错误', data.error || '生成失败');
       }
@@ -81,7 +115,7 @@ export default function PosterCopyScreen() {
               海报文案生成
             </ThemedText>
             <ThemedText variant="caption" color={theme.textMuted}>
-              一键生成专业海报文案
+              AI自动生成吸引眼球的推广文案
             </ThemedText>
           </View>
         </ThemedView>
@@ -93,88 +127,76 @@ export default function PosterCopyScreen() {
           </ThemedText>
           <TextInput
             style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
-            placeholder="例如：儿童重疾险、百万医疗险等"
+            placeholder="例如：百万医疗险、重疾险等"
             placeholderTextColor={theme.textMuted}
             value={productName}
             onChangeText={setProductName}
           />
 
           <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
-            主题（可选）
+            主题方向（可选）
           </ThemedText>
           <TextInput
             style={[styles.input, { borderColor: theme.border, color: theme.textPrimary }]}
-            placeholder="例如：产品推广、理赔案例等"
+            placeholder="例如：健康保障、财富增值等"
             placeholderTextColor={theme.textMuted}
             value={posterTheme}
             onChangeText={setPosterTheme}
           />
 
-          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
-            文案风格
-          </ThemedText>
-          <View style={styles.styleOptions}>
-            {STYLE_OPTIONS.map((option) => (
-              <TouchableOpacity
-                key={option.id}
-                style={[
-                  styles.styleOption,
-                  selectedStyle === option.id && {
-                    backgroundColor: theme.primary + '15',
-                    borderColor: theme.primary,
-                  },
-                ]}
-                onPress={() => setSelectedStyle(option.id)}
-              >
-                <FontAwesome6
-                  name="circle-check"
-                  size={16}
-                  color={selectedStyle === option.id ? theme.primary : theme.textMuted}
-                />
-                <View style={styles.styleOptionContent}>
-                  <ThemedText variant="body" color={theme.textPrimary}>
+          {/* 风格选择 */}
+          <ThemedView level="default" style={styles.optionsContainer}>
+            <ThemedText variant="body" color={theme.textPrimary} style={styles.optionsTitle}>
+              文案风格
+            </ThemedText>
+            <View style={styles.optionsGrid}>
+              {STYLE_OPTIONS.map((option) => (
+                <TouchableOpacity
+                  key={option.id}
+                  style={[
+                    styles.optionCard,
+                    selectedStyle === option.id && styles.optionCardSelected,
+                    selectedStyle === option.id && { borderColor: theme.primary },
+                  ]}
+                  onPress={() => setSelectedStyle(option.id)}
+                >
+                  <ThemedText variant="body" color={selectedStyle === option.id ? theme.primary : theme.textPrimary}>
                     {option.name}
                   </ThemedText>
                   <ThemedText variant="caption" color={theme.textMuted}>
                     {option.description}
                   </ThemedText>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ThemedView>
 
-          <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
-            文案长度
-          </ThemedText>
-          <View style={styles.styleOptions}>
-            {LENGTH_OPTIONS.map((option) => (
-              <TouchableOpacity
-                key={option.id}
-                style={[
-                  styles.styleOption,
-                  selectedLength === option.id && {
-                    backgroundColor: theme.primary + '15',
-                    borderColor: theme.primary,
-                  },
-                ]}
-                onPress={() => setSelectedLength(option.id)}
-              >
-                <FontAwesome6
-                  name="circle-check"
-                  size={16}
-                  color={selectedLength === option.id ? theme.primary : theme.textMuted}
-                />
-                <View style={styles.styleOptionContent}>
-                  <ThemedText variant="body" color={theme.textPrimary}>
+          {/* 字数选择 */}
+          <ThemedView level="default" style={styles.optionsContainer}>
+            <ThemedText variant="body" color={theme.textPrimary} style={styles.optionsTitle}>
+              文案字数
+            </ThemedText>
+            <View style={styles.optionsGrid}>
+              {LENGTH_OPTIONS.map((option) => (
+                <TouchableOpacity
+                  key={option.id}
+                  style={[
+                    styles.optionCard,
+                    selectedLength === option.id && styles.optionCardSelected,
+                    selectedLength === option.id && { borderColor: theme.primary },
+                  ]}
+                  onPress={() => setSelectedLength(option.id)}
+                >
+                  <ThemedText variant="body" color={selectedLength === option.id ? theme.primary : theme.textPrimary}>
                     {option.name}
                   </ThemedText>
                   <ThemedText variant="caption" color={theme.textMuted}>
-                    {option.description}
+                    {option.words}
                   </ThemedText>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ThemedView>
 
           <TouchableOpacity
             style={[styles.generateButton, { backgroundColor: theme.primary }]}
@@ -191,76 +213,43 @@ export default function PosterCopyScreen() {
               </ThemedText>
             )}
           </TouchableOpacity>
+
+          {/* 剩余次数提示 */}
+          <View style={styles.limitHint}>
+            <FontAwesome6 name="chart-simple" size={14} color={theme.textMuted} />
+            <ThemedText variant="caption" color={theme.textMuted} style={styles.limitText}>
+              本月剩余：{limits.poster.limit === 999999 ? '无限制' : `${limits.poster.limit - limits.poster.used} 次`} / {limits.poster.limit === 999999 ? '无限制' : `${limits.poster.limit} 次`}
+            </ThemedText>
+            <TouchableOpacity onPress={() => router.push('/profile/upgrade')}>
+              <ThemedText variant="caption" color={theme.primary}>
+                升级
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
         </ThemedView>
 
         {/* Result */}
         {copy && (
           <ThemedView level="root" style={styles.result}>
             <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultTitle}>
-              生成的海报
+              生成的文案
             </ThemedText>
 
-            {/* 海报背景图预览 */}
-            {copy.backgroundImageUrl && (
-              <View style={styles.posterPreview}>
-                <Image
-                  source={{ uri: copy.backgroundImageUrl }}
-                  style={styles.posterImage}
-                  resizeMode="cover"
-                />
-                <TouchableOpacity
-                  style={styles.downloadButton}
-                  onPress={() => {
-                    // TODO: 实现下载功能
-                    Alert.alert('提示', '背景图已生成，可以用于设计海报');
-                  }}
-                >
-                  <FontAwesome6 name="download" size={16} color={theme.buttonPrimaryText} />
-                  <ThemedText variant="body" color={theme.buttonPrimaryText} style={{ marginLeft: 6 }}>
-                    下载背景图
-                  </ThemedText>
-                </TouchableOpacity>
-              </View>
-            )}
-
             <ThemedView level="default" style={styles.copyCard}>
-              <ThemedText variant="h3" color={theme.textPrimary} style={styles.copyTitle}>
-                {copy.title || '海报标题'}
-              </ThemedText>
-
-              {copy.subtitle && (
-                <ThemedText variant="body" color={theme.textSecondary} style={styles.copySubtitle}>
-                  {copy.subtitle}
+              {copy.imageUrl && (
+                <Image source={{ uri: copy.imageUrl }} style={styles.backgroundImage} resizeMode="cover" />
+              )}
+              <View style={styles.copyContent}>
+                <ThemedText variant="h4" color={theme.textPrimary}>
+                  {copy.headline}
                 </ThemedText>
-              )}
-
-              {copy.content && (
-                <View style={styles.copyContent}>
-                  {Array.isArray(copy.content) ? (
-                    copy.content.map((item: string, index: number) => (
-                      <View key={index} style={styles.copyItem}>
-                        <FontAwesome6 name="star" size={12} color={theme.primary} />
-                        <ThemedText variant="body" color={theme.textSecondary} style={{ marginLeft: 8 }}>
-                          {item}
-                        </ThemedText>
-                      </View>
-                    ))
-                  ) : (
-                    <ThemedText variant="body" color={theme.textSecondary}>
-                      {copy.content}
-                    </ThemedText>
-                  )}
-                </View>
-              )}
-
-              {copy.callToAction && (
-                <View style={styles.callToAction}>
-                  <FontAwesome6 name="hand-pointer" size={16} color={theme.primary} />
-                  <ThemedText variant="body" color={theme.primary} style={{ marginLeft: 8 }}>
-                    {copy.callToAction}
-                  </ThemedText>
-                </View>
-              )}
+                <ThemedText variant="body" color={theme.textSecondary} style={styles.copyText}>
+                  {copy.body}
+                </ThemedText>
+                <ThemedText variant="caption" color={theme.primary} style={styles.cta}>
+                  {copy.cta}
+                </ThemedText>
+              </View>
             </ThemedView>
           </ThemedView>
         )}
@@ -268,5 +257,3 @@ export default function PosterCopyScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';

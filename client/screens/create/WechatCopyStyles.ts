@@ -67,6 +67,19 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'center',
       marginTop: Spacing.md,
     },
+    limitHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.sm,
+      justifyContent: 'center',
+      padding: Spacing.sm,
+      backgroundColor: theme.backgroundTertiary,
+      borderRadius: BorderRadius.md,
+    },
+    limitText: {
+      flex: 1,
+      textAlign: 'center',
+    },
     result: {
       padding: Spacing.lg,
       borderRadius: BorderRadius.lg,

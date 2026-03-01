@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -25,10 +25,43 @@ export default function XiaohongshuScreen() {
   const [keywords, setKeywords] = useState('');
   const [loading, setLoading] = useState(false);
   const [copy, setCopy] = useState<any>(null);
+  const [limits, setLimits] = useState<{ xiaohongshu: { used: number; limit: number } }>({ xiaohongshu: { used: 0, limit: 0 } });
+
+  useEffect(() => {
+    fetchLimits();
+  }, []);
+
+  const fetchLimits = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/users/demo-user-123/limits`);
+      const data = await response.json();
+      setLimits({
+        xiaohongshu: { used: data.xiaohongshu?.used || 0, limit: data.xiaohongshu?.limit || 0 },
+      });
+    } catch (error) {
+      console.error('Failed to fetch limits:', error);
+    }
+  };
 
   const handleGenerate = async () => {
     if (!keywords.trim()) {
       Alert.alert('提示', '请输入关键词');
+      return;
+    }
+
+    // 检查生成次数限制
+    if (limits.xiaohongshu.limit !== 999999 && limits.xiaohongshu.used >= limits.xiaohongshu.limit) {
+      Alert.alert(
+        '生成次数已达上限',
+        `您本月已使用 ${limits.xiaohongshu.used}/${limits.xiaohongshu.limit} 次小红书文案生成额度。\n\n升级套餐即可解锁更多生成次数。`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '升级套餐',
+            onPress: () => router.push('/profile/upgrade'),
+          },
+        ]
+      );
       return;
     }
 
@@ -49,6 +82,7 @@ export default function XiaohongshuScreen() {
       const data = await response.json();
       if (data.success) {
         setCopy(data.copy);
+        fetchLimits();
       } else {
         Alert.alert('错误', data.error || '生成失败');
       }
@@ -146,6 +180,19 @@ export default function XiaohongshuScreen() {
               </ThemedText>
             )}
           </TouchableOpacity>
+
+          {/* 剩余次数提示 */}
+          <View style={styles.limitHint}>
+            <FontAwesome6 name="chart-simple" size={14} color={theme.textMuted} />
+            <ThemedText variant="caption" color={theme.textMuted} style={styles.limitText}>
+              本月剩余：{limits.xiaohongshu.limit === 999999 ? '无限制' : `${limits.xiaohongshu.limit - limits.xiaohongshu.used} 次`} / {limits.xiaohongshu.limit === 999999 ? '无限制' : `${limits.xiaohongshu.limit} 次`}
+            </ThemedText>
+            <TouchableOpacity onPress={() => router.push('/profile/upgrade')}>
+              <ThemedText variant="caption" color={theme.primary}>
+                升级
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
         </ThemedView>
 
         {/* Result */}
@@ -191,5 +238,3 @@ export default function XiaohongshuScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';

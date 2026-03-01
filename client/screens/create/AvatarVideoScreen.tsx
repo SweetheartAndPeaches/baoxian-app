@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/hooks/useTheme';
@@ -55,6 +55,23 @@ export default function AvatarVideoScreen() {
   const [loading, setLoading] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [customAvatarImage, setCustomAvatarImage] = useState<string | null>(null);
+  const [limits, setLimits] = useState<{ video: { used: number; limit: number } }>({ video: { used: 0, limit: 0 } });
+
+  useEffect(() => {
+    fetchLimits();
+  }, []);
+
+  const fetchLimits = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/users/demo-user-123/limits`);
+      const data = await response.json();
+      setLimits({
+        video: { used: data.video?.used || 0, limit: data.video?.limit || 0 },
+      });
+    } catch (error) {
+      console.error('Failed to fetch limits:', error);
+    }
+  };
 
   const handlePickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -77,6 +94,22 @@ export default function AvatarVideoScreen() {
   const handleGenerate = async () => {
     if (!dialogue.trim()) {
       Alert.alert('提示', '请输入数字人台词');
+      return;
+    }
+
+    // 检查生成次数限制
+    if (limits.video.limit !== 999999 && limits.video.used >= limits.video.limit) {
+      Alert.alert(
+        '生成次数已达上限',
+        `您本月已使用 ${limits.video.used}/${limits.video.limit} 次数字人视频生成额度。\n\n升级套餐即可解锁更多生成次数。`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '升级套餐',
+            onPress: () => router.push('/profile/upgrade'),
+          },
+        ]
+      );
       return;
     }
 
@@ -106,6 +139,7 @@ export default function AvatarVideoScreen() {
       const data = await response.json();
       if (data.success) {
         setVideoUrl(data.videoUrl);
+        fetchLimits();
         Alert.alert('成功', '数字人视频生成完成');
       } else {
         Alert.alert('错误', data.error || '生成失败');
@@ -301,6 +335,19 @@ export default function AvatarVideoScreen() {
               </ThemedText>
             )}
           </TouchableOpacity>
+
+          {/* 剩余次数提示 */}
+          <View style={styles.limitHint}>
+            <FontAwesome6 name="chart-simple" size={14} color={theme.textMuted} />
+            <ThemedText variant="caption" color={theme.textMuted} style={styles.limitText}>
+              本月剩余：{limits.video.limit === 999999 ? '无限制' : `${limits.video.limit - limits.video.used} 次`} / {limits.video.limit === 999999 ? '无限制' : `${limits.video.limit} 次`}
+            </ThemedText>
+            <TouchableOpacity onPress={() => router.push('/profile/upgrade')}>
+              <ThemedText variant="caption" color={theme.primary}>
+                升级
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
         </ThemedView>
 
         {/* Result */}

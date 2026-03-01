@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, ScrollView } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, ScrollView, TouchableOpacity } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
@@ -118,6 +118,3 @@ export default function CreateScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';
-import { TouchableOpacity } from 'react-native';

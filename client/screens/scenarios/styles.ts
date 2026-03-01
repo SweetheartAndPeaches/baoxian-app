@@ -8,6 +8,35 @@ export const createStyles = (theme: Theme) => {
       paddingTop: Spacing['2xl'],
       gap: Spacing.xs,
     },
+    aiBanner: {
+      marginHorizontal: Spacing.lg,
+      marginBottom: Spacing.md,
+      padding: Spacing.lg,
+      borderRadius: BorderRadius.lg,
+      borderWidth: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    aiBannerContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+    },
+    aiIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: BorderRadius.md,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: Spacing.md,
+    },
+    aiBannerText: {
+      flex: 1,
+    },
+    aiBannerTitle: {
+      fontWeight: '600',
+    },
     categoryScroll: {
       paddingHorizontal: Spacing.lg,
       paddingBottom: Spacing.md,

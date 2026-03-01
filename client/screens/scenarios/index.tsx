@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -65,6 +65,27 @@ export default function ScenariosScreen() {
             覆盖全流程的营销场景支持
           </ThemedText>
         </ThemedView>
+
+        {/* AI Analysis Banner */}
+        <TouchableOpacity
+          style={[styles.aiBanner, { borderColor: theme.primary, backgroundColor: theme.primary + '10' }]}
+          onPress={() => router.push('/scenarios/ai-analysis')}
+        >
+          <View style={styles.aiBannerContent}>
+            <View style={[styles.aiIcon, { backgroundColor: theme.primary }]}>
+              <FontAwesome6 name="robot" size={24} color="#FFFFFF" />
+            </View>
+            <View style={styles.aiBannerText}>
+              <ThemedText variant="h4" color={theme.textPrimary} style={styles.aiBannerTitle}>
+                AI场景分析
+              </ThemedText>
+              <ThemedText variant="caption" color={theme.textSecondary}>
+                输入您的客户场景，AI为您生成专业话术
+              </ThemedText>
+            </View>
+          </View>
+          <FontAwesome6 name="chevron-right" size={20} color={theme.primary} />
+        </TouchableOpacity>
 
         {/* Category Filter */}
         <View>
@@ -154,5 +175,3 @@ export default function ScenariosScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';

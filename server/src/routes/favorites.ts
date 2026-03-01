@@ -21,16 +21,20 @@ router.post('/', async (req, res) => {
       .eq('user_id', userId)
       .eq('target_type', targetType)
       .eq('target_id', targetId)
-      .single();
+      .maybeSingle();
 
     if (existing) {
-      return res.json({ success: true, message: '已收藏', favorite: existing });
+      return res.json({ success: true, favorite: existing, message: '已收藏' });
     }
 
     // 添加收藏
     const { data: favorite, error } = await client
       .from('user_favorites')
-      .insert({ user_id: userId, target_type: targetType, target_id: targetId })
+      .insert({
+        user_id: userId,
+        target_type: targetType,
+        target_id: targetId,
+      })
       .select()
       .single();
 
@@ -43,7 +47,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// 取消收藏
+// 删除收藏
 router.delete('/:favoriteId', async (req, res) => {
   try {
     const { favoriteId } = req.params;
@@ -56,15 +60,15 @@ router.delete('/:favoriteId', async (req, res) => {
 
     if (error) throw error;
 
-    res.json({ success: true, message: '收藏已取消' });
+    res.json({ success: true });
   } catch (error: any) {
-    console.error('Remove favorite error:', error);
-    res.status(500).json({ error: error.message || '取消收藏失败' });
+    console.error('Delete favorite error:', error);
+    res.status(500).json({ error: error.message || '删除收藏失败' });
   }
 });
 
 // 获取用户收藏列表
-router.get('/:userId/favorites', async (req, res) => {
+router.get('/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
     const { targetType } = req.query;
@@ -84,7 +88,70 @@ router.get('/:userId/favorites', async (req, res) => {
 
     if (error) throw error;
 
-    res.json({ favorites: data });
+    // 获取详细的收藏内容
+    const favoritesWithDetails = await Promise.all(
+      data.map(async (fav) => {
+        let detail: any = {};
+
+        if (fav.target_type === 'content') {
+          const { data: record } = await client
+            .from('content_records')
+            .select('*')
+            .eq('id', fav.target_id)
+            .single();
+
+          if (record) {
+            detail = {
+              id: record.id,
+              title: record.result_data?.title || record.prompt?.substring(0, 20) || '生成内容',
+              contentType: record.content_type,
+              createdAt: record.created_at,
+              resultData: record.result_data,
+            };
+          }
+        } else if (fav.target_type === 'template') {
+          const { data: template } = await client
+            .from('templates')
+            .select('*')
+            .eq('id', fav.target_id)
+            .single();
+
+          if (template) {
+            detail = {
+              id: template.id,
+              title: template.title,
+              description: template.description,
+              type: template.type,
+            };
+          }
+        } else if (fav.target_type === 'scenario') {
+          const { data: scenario } = await client
+            .from('scenarios')
+            .select('*')
+            .eq('id', fav.target_id)
+            .single();
+
+          if (scenario) {
+            detail = {
+              id: scenario.id,
+              title: scenario.title,
+              description: scenario.description,
+              type: scenario.type,
+            };
+          }
+        }
+
+        return {
+          id: fav.id,
+          targetType: fav.target_type,
+          targetId: fav.target_id,
+          detail,
+          createdAt: fav.created_at,
+        };
+      })
+    );
+
+    res.json({ favorites: favoritesWithDetails });
   } catch (error: any) {
     console.error('Get favorites error:', error);
     res.status(500).json({ error: error.message || '获取收藏列表失败' });

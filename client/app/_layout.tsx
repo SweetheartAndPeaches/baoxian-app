@@ -32,6 +32,10 @@ export default function RootLayout() {
             <Stack.Screen name="create/avatar-video" options={{ headerShown: false }} />
             <Stack.Screen name="profile/history" options={{ headerShown: false }} />
             <Stack.Screen name="profile/upgrade" options={{ headerShown: false }} />
+            <Stack.Screen name="profile/favorites" options={{ headerShown: false }} />
+            <Stack.Screen name="profile/orders" options={{ headerShown: false }} />
+            <Stack.Screen name="profile/settings" options={{ headerShown: false }} />
+            <Stack.Screen name="profile/help" options={{ headerShown: false }} />
             <Stack.Screen name="scenarios/[id]" options={{ headerShown: false }} />
           </Stack>
           <Toast />

@@ -1,16 +1,93 @@
-import React from 'react';
-import { View, ScrollView } from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { FontAwesome6 } from '@expo/vector-icons';
 import { createStyles } from './UpgradeStyles';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
 
 export default function UpgradeScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
+  const [loading, setLoading] = useState<string | null>(null);
+
+  const handleUpgrade = async (planId: string, amount: number) => {
+    if (loading) return;
+
+    setLoading(planId);
+
+    try {
+      // 创建订单
+      const orderResponse = await fetch(`${API_BASE_URL}/api/v1/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 'demo-user-123',
+          subscriptionType: planId,
+          amount,
+          paymentMethod: 'wechat',
+        }),
+      });
+
+      const orderData = await orderResponse.json();
+
+      if (!orderData.success) {
+        throw new Error(orderData.error || '创建订单失败');
+      }
+
+      // 模拟支付（实际项目中应该跳转到真实的支付页面）
+      Alert.alert(
+        '模拟支付',
+        `订单已创建，金额：¥${amount.toFixed(2)}\n\n是否完成支付？`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '确认支付',
+            onPress: async () => {
+              try {
+                // 模拟支付回调
+                const statusResponse = await fetch(
+                  `${API_BASE_URL}/api/v1/orders/${orderData.order.id}/status`,
+                  {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      status: 'paid',
+                      transactionId: `TXN${Date.now()}`,
+                    }),
+                  }
+                );
+
+                const statusData = await statusResponse.json();
+
+                if (statusData.success) {
+                  Alert.alert('支付成功', '升级完成！您现在可以使用新套餐的所有功能。', [
+                    {
+                      text: '确定',
+                      onPress: () => router.back(),
+                    },
+                  ]);
+                } else {
+                  throw new Error(statusData.error || '支付失败');
+                }
+              } catch (error: any) {
+                Alert.alert('支付失败', error.message || '请稍后重试');
+              }
+            },
+          },
+        ]
+      );
+    } catch (error: any) {
+      Alert.alert('错误', error.message || '创建订单失败');
+    } finally {
+      setLoading(null);
+    }
+  };
 
   const plans = [
     {
@@ -97,10 +174,16 @@ export default function UpgradeScreen() {
 
               <TouchableOpacity
                 style={[styles.upgradeButton, { backgroundColor: theme.primary }]}
+                onPress={() => handleUpgrade(plan.id, plan.id === 'personal' ? 99 : 999)}
+                disabled={loading === plan.id}
               >
-                <ThemedText variant="body" color={theme.buttonPrimaryText}>
-                  立即升级
-                </ThemedText>
+                {loading === plan.id ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                    立即升级
+                  </ThemedText>
+                )}
               </TouchableOpacity>
             </ThemedView>
           ))}
@@ -109,7 +192,3 @@ export default function UpgradeScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';
-import { TouchableOpacity } from 'react-native';
-import { FontAwesome6 } from '@expo/vector-icons';

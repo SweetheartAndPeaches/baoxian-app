@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -7,6 +7,8 @@ import { ThemedView } from '@/components/ThemedView';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { createStyles } from './styles';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
 
 export default function ProfileScreen() {
   const { theme, isDark } = useTheme();
@@ -17,10 +19,37 @@ export default function ProfileScreen() {
     subscriptionType: 'free',
   });
   const [limits, setLimits] = useState({
-    video: { used: 2, limit: 5 },
-    poster: { used: 3, limit: 10 },
-    xiaohongshu: { used: 5, limit: 10 },
+    video: { used: 0, limit: 0, remaining: 0 },
+    poster: { used: 0, limit: 0, remaining: 0 },
+    xiaohongshu: { used: 0, limit: 0, remaining: 0 },
+    wechat: { used: 0, limit: 0, remaining: 0 },
   });
+  const [loading, setLoading] = useState(true);
+
+  // 获取用户生成次数
+  useEffect(() => {
+    fetchUserLimits();
+  }, []);
+
+  const fetchUserLimits = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/users/demo-user-123/limits`);
+      const data = await response.json();
+      setLimits({
+        video: { used: data.video?.used || 0, limit: data.video?.limit || 0, remaining: data.video?.remaining || 0 },
+        poster: { used: data.poster?.used || 0, limit: data.poster?.limit || 0, remaining: data.poster?.remaining || 0 },
+        xiaohongshu: { used: data.xiaohongshu?.used || 0, limit: data.xiaohongshu?.limit || 0, remaining: data.xiaohongshu?.remaining || 0 },
+        wechat: { used: data.wechat?.used || 0, limit: data.wechat?.limit || 0, remaining: data.wechat?.remaining || 0 },
+      });
+      if (data.subscriptionType) {
+        setUser(prev => ({ ...prev, subscriptionType: data.subscriptionType }));
+      }
+    } catch (error) {
+      console.error('Failed to fetch user limits:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const menuItems = [
     {
@@ -116,85 +145,105 @@ export default function ProfileScreen() {
         {/* Usage Limits */}
         {user.subscriptionType !== 'enterprise' && (
           <ThemedView level="root" style={styles.section}>
-            <ThemedText variant="h4" color={theme.textPrimary} style={styles.sectionTitle}>
-              本月使用次数
-            </ThemedText>
-            <View style={styles.limits}>
-              <View style={styles.limitItem}>
-                <View style={styles.limitIcon}>
-                  <FontAwesome6 name="video" size={20} color={theme.primary} />
-                </View>
-                <View style={styles.limitInfo}>
-                  <ThemedText variant="caption" color={theme.textMuted}>
-                    短视频脚本
-                  </ThemedText>
-                  <ThemedText variant="body" color={theme.textPrimary}>
-                    {limits.video.used}/{limits.video.limit}
-                  </ThemedText>
-                </View>
-                <View style={styles.limitBar}>
-                  <View
-                    style={[
-                      styles.limitProgress,
-                      {
-                        width: `${(limits.video.used / limits.video.limit) * 100}%`,
-                        backgroundColor: theme.primary,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.limitItem}>
-                <View style={styles.limitIcon}>
-                  <FontAwesome6 name="image" size={20} color={theme.primary} />
-                </View>
-                <View style={styles.limitInfo}>
-                  <ThemedText variant="caption" color={theme.textMuted}>
-                    海报文案
-                  </ThemedText>
-                  <ThemedText variant="body" color={theme.textPrimary}>
-                    {limits.poster.used}/{limits.poster.limit}
-                  </ThemedText>
-                </View>
-                <View style={styles.limitBar}>
-                  <View
-                    style={[
-                      styles.limitProgress,
-                      {
-                        width: `${(limits.poster.used / limits.poster.limit) * 100}%`,
-                        backgroundColor: theme.primary,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.limitItem}>
-                <View style={styles.limitIcon}>
-                  <FontAwesome6 name="hashtag" size={20} color={theme.primary} />
-                </View>
-                <View style={styles.limitInfo}>
-                  <ThemedText variant="caption" color={theme.textMuted}>
-                    小红书文案
-                  </ThemedText>
-                  <ThemedText variant="body" color={theme.textPrimary}>
-                    {limits.xiaohongshu.used}/{limits.xiaohongshu.limit}
-                  </ThemedText>
-                </View>
-                <View style={styles.limitBar}>
-                  <View
-                    style={[
-                      styles.limitProgress,
-                      {
-                        width: `${(limits.xiaohongshu.used / limits.xiaohongshu.limit) * 100}%`,
-                        backgroundColor: theme.primary,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
+            <View style={styles.sectionHeader}>
+              <ThemedText variant="h4" color={theme.textPrimary} style={styles.sectionTitle}>
+                本月使用次数
+              </ThemedText>
+              <TouchableOpacity onPress={fetchUserLimits}>
+                <FontAwesome6 name="rotate-right" size={16} color={theme.primary} />
+              </TouchableOpacity>
             </View>
+
+            {loading ? (
+              <ThemedView level="default" style={styles.loadingContainer}>
+                <ThemedText variant="body" color={theme.textMuted}>
+                  加载中...
+                </ThemedText>
+              </ThemedView>
+            ) : (
+              <View style={styles.limits}>
+                <View style={styles.limitItem}>
+                  <View style={styles.limitIcon}>
+                    <FontAwesome6 name="video" size={20} color={theme.primary} />
+                  </View>
+                  <View style={styles.limitInfo}>
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      短视频脚本
+                    </ThemedText>
+                    <ThemedText variant="body" color={theme.textPrimary}>
+                      {limits.video.used}/{limits.video.limit === 999999 ? '无限制' : limits.video.limit}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.limitBar}>
+                    <View
+                      style={[
+                        styles.limitProgress,
+                        {
+                          width: limits.video.limit === 999999
+                            ? '100%'
+                            : `${(limits.video.used / limits.video.limit) * 100}%`,
+                          backgroundColor: theme.primary,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.limitItem}>
+                  <View style={styles.limitIcon}>
+                    <FontAwesome6 name="image" size={20} color={theme.primary} />
+                  </View>
+                  <View style={styles.limitInfo}>
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      海报文案
+                    </ThemedText>
+                    <ThemedText variant="body" color={theme.textPrimary}>
+                      {limits.poster.used}/{limits.poster.limit === 999999 ? '无限制' : limits.poster.limit}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.limitBar}>
+                    <View
+                      style={[
+                        styles.limitProgress,
+                        {
+                          width: limits.poster.limit === 999999
+                            ? '100%'
+                            : `${(limits.poster.used / limits.poster.limit) * 100}%`,
+                          backgroundColor: theme.primary,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.limitItem}>
+                  <View style={styles.limitIcon}>
+                    <FontAwesome6 name="hashtag" size={20} color={theme.primary} />
+                  </View>
+                  <View style={styles.limitInfo}>
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      小红书文案
+                    </ThemedText>
+                    <ThemedText variant="body" color={theme.textPrimary}>
+                      {limits.xiaohongshu.used}/{limits.xiaohongshu.limit === 999999 ? '无限制' : limits.xiaohongshu.limit}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.limitBar}>
+                    <View
+                      style={[
+                        styles.limitProgress,
+                        {
+                          width: limits.xiaohongshu.limit === 999999
+                            ? '100%'
+                            : `${(limits.xiaohongshu.used / limits.xiaohongshu.limit) * 100}%`,
+                          backgroundColor: theme.primary,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </View>
+            )}
           </ThemedView>
         )}
 
@@ -243,5 +292,3 @@ export default function ProfileScreen() {
     </Screen>
   );
 }
-
-import { useMemo } from 'react';

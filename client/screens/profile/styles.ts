@@ -38,9 +38,18 @@ export const createStyles = (theme: Theme) => {
       padding: Spacing.lg,
       marginTop: Spacing.sm,
     },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: Spacing.md,
+    },
     sectionTitle: {
       fontWeight: '600',
-      marginBottom: Spacing.md,
+    },
+    loadingContainer: {
+      padding: Spacing.xl,
+      alignItems: 'center',
     },
     limits: {
       gap: Spacing.md,

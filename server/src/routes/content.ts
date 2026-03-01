@@ -548,7 +548,54 @@ router.get('/:userId/history', async (req, res) => {
 
     if (error) throw error;
 
-    res.json({ records: data });
+    // 格式化数据，便于前端使用
+    const formattedRecords = data.map(record => {
+      // 根据content_type生成显示名称和图标
+      let typeInfo = { name: '未知', icon: 'file' };
+      switch (record.content_type) {
+        case 'video':
+        case 'avatar_video':
+          typeInfo = { name: '短视频脚本', icon: 'video' };
+          break;
+        case 'poster':
+          typeInfo = { name: '海报文案', icon: 'image' };
+          break;
+        case 'xiaohongshu':
+          typeInfo = { name: '小红书文案', icon: 'hashtag' };
+          break;
+        case 'wechat':
+          typeInfo = { name: '微信文案', icon: 'comments' };
+          break;
+      }
+
+      // 提取标题和内容
+      let title = '生成内容';
+      let content = '';
+
+      if (record.result_data) {
+        const data = record.result_data as any;
+        // 对于数字人视频，提取对话内容作为标题
+        if (record.content_type === 'avatar_video' && data.dialogue) {
+          title = data.dialogue.substring(0, 30) + (data.dialogue.length > 30 ? '...' : '');
+        } else {
+          title = data.title || data.script?.title || record.prompt.substring(0, 20) || '生成内容';
+        }
+        content = data.content || data.script?.sections || '';
+      }
+
+      return {
+        id: record.id,
+        ...typeInfo,
+        title,
+        content: typeof content === 'string' ? content : JSON.stringify(content),
+        createdAt: record.created_at,
+        hasWatermark: record.has_watermark,
+        prompt: record.prompt,
+        resultData: record.result_data,
+      };
+    });
+
+    res.json({ records: formattedRecords });
   } catch (error: any) {
     console.error('Get history error:', error);
     res.status(500).json({ error: error.message || '获取历史记录失败' });

@@ -99,6 +99,41 @@ router.get('/:userId/limits', async (req, res) => {
     const currentMonth = month as string || new Date().toISOString().slice(0, 7);
     const client = getSupabaseClient();
 
+    // 获取用户信息
+    const { data: user, error: userError } = await client
+      .from('users')
+      .select('subscription_type')
+      .eq('id', userId)
+      .single();
+
+    if (userError) throw userError;
+
+    if (!user) {
+      return res.status(404).json({ error: '用户不存在' });
+    }
+
+    // 根据订阅类型确定限制
+    const getLimit = (contentType: string) => {
+      switch (user.subscription_type) {
+        case 'free':
+          if (contentType === 'video') return 5;
+          else if (contentType === 'poster') return 10;
+          else if (contentType === 'xiaohongshu') return 10;
+          else if (contentType === 'wechat') return 10;
+          return 0;
+        case 'personal':
+          if (contentType === 'video') return 50;
+          else if (contentType === 'poster') return 100;
+          else if (contentType === 'xiaohongshu') return 100;
+          else if (contentType === 'wechat') return 100;
+          return 0;
+        case 'enterprise':
+          return 999999; // 企业版无限制
+        default:
+          return 0;
+      }
+    };
+
     // 获取当月各类型生成次数
     const { data: limits, error } = await client
       .from('generation_limits')
@@ -108,7 +143,24 @@ router.get('/:userId/limits', async (req, res) => {
 
     if (error) throw error;
 
-    res.json({ limits });
+    // 构建返回数据
+    const contentTypes = ['video', 'poster', 'xiaohongshu', 'wechat'];
+    const result: any = {
+      month: currentMonth,
+      subscriptionType: user.subscription_type,
+    };
+
+    contentTypes.forEach(type => {
+      const limit = getLimit(type);
+      const record = limits?.find(l => l.content_type === type);
+      result[type] = {
+        used: record?.count || 0,
+        limit: limit,
+        remaining: limit === 999999 ? 999999 : Math.max(0, limit - (record?.count || 0)),
+      };
+    });
+
+    res.json(result);
   } catch (error: any) {
     console.error('Get limits error:', error);
     res.status(500).json({ error: error.message || '获取生成次数失败' });

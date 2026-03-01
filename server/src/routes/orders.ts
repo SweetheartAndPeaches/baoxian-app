@@ -21,7 +21,7 @@ router.post('/', async (req, res) => {
         user_id: userId,
         subscription_type: subscriptionType,
         amount,
-        payment_method: paymentMethod || 'wechat',
+        payment_method: paymentMethod || 'alipay',
         status: 'pending',
       })
       .select()
@@ -39,6 +39,31 @@ router.post('/', async (req, res) => {
   } catch (error: any) {
     console.error('Create order error:', error);
     res.status(500).json({ error: error.message || '创建订单失败' });
+  }
+});
+
+// 获取单个订单详情
+router.get('/:orderId', async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const client = getSupabaseClient();
+
+    const { data, error } = await client
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .single();
+
+    if (error) throw error;
+
+    if (!data) {
+      return res.status(404).json({ error: '订单不存在' });
+    }
+
+    res.json({ order: data });
+  } catch (error: any) {
+    console.error('Get order error:', error);
+    res.status(500).json({ error: error.message || '获取订单详情失败' });
   }
 });
 
@@ -81,7 +106,7 @@ router.post('/:orderId/status', async (req, res) => {
 });
 
 // 获取用户订单列表
-router.get('/:userId/orders', async (req, res) => {
+router.get('/user/:userId/orders', async (req, res) => {
   try {
     const { userId } = req.params;
     const client = getSupabaseClient();

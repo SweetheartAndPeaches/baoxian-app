@@ -30,7 +30,7 @@ export default function UpgradeScreen() {
           userId: 'demo-user-123',
           subscriptionType: planId,
           amount,
-          paymentMethod: 'wechat',
+          paymentMethod: 'alipay', // 默认使用支付宝
         }),
       });
 
@@ -40,48 +40,12 @@ export default function UpgradeScreen() {
         throw new Error(orderData.error || '创建订单失败');
       }
 
-      // 模拟支付（实际项目中应该跳转到真实的支付页面）
-      Alert.alert(
-        '模拟支付',
-        `订单已创建，金额：¥${amount.toFixed(2)}\n\n是否完成支付？`,
-        [
-          { text: '取消', style: 'cancel' },
-          {
-            text: '确认支付',
-            onPress: async () => {
-              try {
-                // 模拟支付回调
-                const statusResponse = await fetch(
-                  `${API_BASE_URL}/api/v1/orders/${orderData.order.id}/status`,
-                  {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      status: 'paid',
-                      transactionId: `TXN${Date.now()}`,
-                    }),
-                  }
-                );
-
-                const statusData = await statusResponse.json();
-
-                if (statusData.success) {
-                  Alert.alert('支付成功', '升级完成！您现在可以使用新套餐的所有功能。', [
-                    {
-                      text: '确定',
-                      onPress: () => router.back(),
-                    },
-                  ]);
-                } else {
-                  throw new Error(statusData.error || '支付失败');
-                }
-              } catch (error: any) {
-                Alert.alert('支付失败', error.message || '请稍后重试');
-              }
-            },
-          },
-        ]
-      );
+      // 跳转到支付页面
+      router.push('/profile/payment', {
+        orderId: orderData.order.id,
+        amount: amount.toString(),
+        subscriptionType: planId,
+      });
     } catch (error: any) {
       Alert.alert('错误', error.message || '创建订单失败');
     } finally {

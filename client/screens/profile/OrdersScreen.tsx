@@ -33,7 +33,7 @@ export default function OrdersScreen() {
 
   const fetchOrders = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/orders/demo-user-123/orders`);
+      const response = await fetch(`${API_BASE_URL}/api/v1/orders/user/demo-user-123/orders`);
       const data = await response.json();
       setOrders(data.orders || []);
     } catch (error) {

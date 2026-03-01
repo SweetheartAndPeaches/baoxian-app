@@ -36,6 +36,7 @@ export default function RootLayout() {
             <Stack.Screen name="profile/orders" options={{ headerShown: false }} />
             <Stack.Screen name="profile/settings" options={{ headerShown: false }} />
             <Stack.Screen name="profile/help" options={{ headerShown: false }} />
+            <Stack.Screen name="profile/payment" options={{ headerShown: false }} />
             <Stack.Screen name="scenarios/[id]" options={{ headerShown: false }} />
           </Stack>
           <Toast />

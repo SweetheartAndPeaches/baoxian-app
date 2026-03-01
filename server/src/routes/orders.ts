@@ -1,5 +1,8 @@
 import { Router } from 'express';
 import { getSupabaseClient } from '../storage/database/supabase-client';
+import { createAlipayOrder } from '../services/alipay.service';
+import { createWechatOrder } from '../services/wechat.service';
+import { notifyClients } from '../services/websocket.service';
 
 const router = Router();
 
@@ -29,18 +32,52 @@ router.post('/', async (req, res) => {
 
     if (error) throw error;
 
-    // TODO: 调用支付接口（微信/支付宝）
-    // 这里暂时返回模拟的支付信息
+    // 根据支付方式调用相应的支付接口
+    let paymentResult = null;
+
+    if (paymentMethod === 'alipay') {
+      const alipayResult = await createAlipayOrder({
+        orderId: order.id,
+        amount: order.amount,
+        subject: getSubscriptionName(subscriptionType) + '订阅',
+        body: 'AI保险展业助手-' + getSubscriptionName(subscriptionType),
+        userId: userId,
+      });
+      paymentResult = { type: 'alipay', payUrl: alipayResult.payUrl };
+    } else if (paymentMethod === 'wechat') {
+      const wechatResult = await createWechatOrder({
+        orderId: order.id,
+        amount: order.amount,
+        description: getSubscriptionName(subscriptionType) + '订阅',
+        userId: userId,
+      });
+      paymentResult = { type: 'wechat', codeUrl: wechatResult.codeUrl };
+    } else {
+      return res.status(400).json({ error: '不支持的支付方式' });
+    }
+
     res.json({
       success: true,
       order,
-      paymentUrl: `https://pay.example.com/order/${order.id}`,
+      payment: paymentResult,
     });
   } catch (error: any) {
     console.error('Create order error:', error);
     res.status(500).json({ error: error.message || '创建订单失败' });
   }
 });
+
+// 获取订阅名称
+function getSubscriptionName(type: string): string {
+  switch (type) {
+    case 'personal':
+      return '个人版';
+    case 'enterprise':
+      return '企业版';
+    default:
+      return type;
+  }
+}
 
 // 获取单个订单详情
 router.get('/:orderId', async (req, res) => {
@@ -96,6 +133,21 @@ router.post('/:orderId/status', async (req, res) => {
           subscription_expires_at: expiresAt.toISOString(),
         })
         .eq('id', order.user_id);
+
+      // 通过 WebSocket 通知客户端
+      notifyClients(order.user_id, {
+        type: 'payment_success',
+        orderId: order.id,
+        subscriptionType: order.subscription_type,
+        expiresAt: expiresAt.toISOString(),
+      });
+    } else if (status === 'cancelled' || status === 'failed') {
+      // 通知客户端支付失败
+      notifyClients(order.user_id, {
+        type: 'payment_failed',
+        orderId: order.id,
+        status,
+      });
     }
 
     res.json({ success: true, order });

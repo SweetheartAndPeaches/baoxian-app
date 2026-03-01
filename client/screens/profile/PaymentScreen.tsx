@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, TouchableOpacity, Modal, Image, Alert } from 'react-native';
+import { View, ScrollView, TouchableOpacity, Modal, Image, Alert, Platform } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
+import { useWebSocket } from '@/hooks/useWebSocket';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter, useSafeSearchParams } from '@/hooks/useSafeRouter';
 import { createStyles } from './PaymentStyles';
+import { payWithAlipay, payWithWechat, payWithWeb } from '@/services/payment.service';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
 
@@ -21,16 +24,39 @@ export default function PaymentScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
-  const params = useSafeSearchParams<{ orderId: string; amount: string; subscriptionType: string }>();
-  
+  const params = useSafeSearchParams<{ orderId: string; amount: string; subscriptionType: string; userId: string }>();
+
   const [paymentMethod, setPaymentMethod] = useState<'alipay' | 'wechat'>('alipay');
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(900); // 15分钟倒计时
   const [order, setOrder] = useState<Order | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+  const [paymentData, setPaymentData] = useState<any>(null);
 
   const amount = parseFloat(params.amount || '99');
   const subscriptionType = params.subscriptionType || 'personal';
+
+  // WebSocket 连接
+  const { lastMessage, clearLastMessage } = useWebSocket(params.userId || null);
+
+  // 监听 WebSocket 消息
+  useEffect(() => {
+    if (lastMessage) {
+      if (lastMessage.type === 'payment_success') {
+        // 支付成功
+        setShowSuccessModal(true);
+        if (pollingInterval) {
+          clearInterval(pollingInterval);
+        }
+      } else if (lastMessage.type === 'payment_failed' || lastMessage.type === 'order_cancelled') {
+        // 支付失败或订单取消
+        Alert.alert('提示', lastMessage.type === 'order_cancelled' ? '订单已超时取消' : '支付失败');
+        router.back();
+      }
+      clearLastMessage();
+    }
+  }, [lastMessage, clearLastMessage, router, pollingInterval]);
   const getSubscriptionName = (type: string) => {
     switch (type) {
       case 'personal': return '个人版';
@@ -43,6 +69,9 @@ export default function PaymentScreen() {
     // 获取订单详情
     if (params.orderId) {
       fetchOrderDetails(params.orderId);
+    } else {
+      // 如果没有订单 ID，则创建新订单
+      createOrderAndFetchPaymentData();
     }
 
     // 倒计时
@@ -50,6 +79,7 @@ export default function PaymentScreen() {
       setCountdown(prev => {
         if (prev <= 1) {
           clearInterval(timer);
+          if (pollingInterval) clearInterval(pollingInterval);
           Alert.alert('提示', '支付超时，订单已取消');
           router.back();
           return 0;
@@ -58,8 +88,11 @@ export default function PaymentScreen() {
       });
     }, 1000);
 
-    return () => clearInterval(timer);
-  }, [params.orderId]);
+    return () => {
+      clearInterval(timer);
+      if (pollingInterval) clearInterval(pollingInterval);
+    };
+  }, [params.orderId, paymentMethod]);
 
   const fetchOrderDetails = async (orderId: string) => {
     try {
@@ -67,9 +100,43 @@ export default function PaymentScreen() {
       const data = await response.json();
       if (data.order) {
         setOrder(data.order);
+        // 从订单创建时的响应中获取支付数据
+        // 这里需要重新创建订单来获取支付链接（实际应用中应该从后端返回）
+        if (!paymentData) {
+          await createOrderAndFetchPaymentData();
+        }
       }
     } catch (error) {
       console.error('Failed to fetch order:', error);
+    }
+  };
+
+  // 创建订单并获取支付数据
+  const createOrderAndFetchPaymentData = async () => {
+    try {
+      const userId = params.userId || await AsyncStorage.getItem('userId');
+      if (!userId) return;
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          subscriptionType,
+          amount,
+          paymentMethod,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success && data.payment) {
+        setPaymentData(data.payment);
+        if (data.order) {
+          setOrder(data.order);
+        }
+      }
+    } catch (error) {
+      console.error('创建订单失败:', error);
     }
   };
 
@@ -82,32 +149,84 @@ export default function PaymentScreen() {
   const handlePay = async () => {
     setLoading(true);
     try {
-      // 模拟支付过程
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // 获取用户 ID
+      const userId = params.userId || await AsyncStorage.getItem('userId');
 
-      // 更新订单状态为已支付
-      if (params.orderId) {
-        const response = await fetch(`${API_BASE_URL}/api/v1/orders/${params.orderId}/status`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status: 'paid',
-            transactionId: `${paymentMethod === 'alipay' ? 'ALI' : 'WX'}${Date.now()}`,
-          }),
-        });
+      if (!userId) {
+        Alert.alert('错误', '用户信息不存在，请重新登录');
+        return;
+      }
 
-        const data = await response.json();
-        if (data.success) {
-          setShowSuccessModal(true);
-        } else {
-          throw new Error(data.error || '支付失败');
+      // Web 端：打开支付链接
+      if (Platform.OS === 'web') {
+        if (paymentData) {
+          const url = paymentMethod === 'alipay' ? paymentData.payUrl : paymentData.codeUrl;
+          const result = await payWithWeb(url);
+          if (result.success) {
+            // 开始轮询支付状态
+            startPollingPaymentStatus();
+            Alert.alert('提示', '请在打开的页面完成支付');
+          } else {
+            Alert.alert('错误', result.error || '打开支付页面失败');
+          }
+        }
+      } else {
+        // 移动端：调用原生支付 SDK
+        if (paymentMethod === 'alipay') {
+          const result = await payWithAlipay(paymentData?.orderStr || '');
+          if (result.success) {
+            // 支付成功，开始轮询确认
+            startPollingPaymentStatus();
+          } else {
+            Alert.alert('支付失败', result.error || '请重试');
+          }
+        } else if (paymentMethod === 'wechat') {
+          const result = await payWithWechat(paymentData?.orderData || {});
+          if (result.success) {
+            // 支付成功，开始轮询确认
+            startPollingPaymentStatus();
+          } else {
+            Alert.alert('支付失败', result.error || '请重试');
+          }
         }
       }
     } catch (error: any) {
+      console.error('支付失败:', error);
       Alert.alert('支付失败', error.message || '请稍后重试');
     } finally {
       setLoading(false);
     }
+  };
+
+  // 开始轮询支付状态
+  const startPollingPaymentStatus = () => {
+    if (pollingInterval) clearInterval(pollingInterval);
+
+    const interval = setInterval(async () => {
+      if (!params.orderId) return;
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/orders/${params.orderId}`);
+        const data = await response.json();
+
+        if (data.order) {
+          setOrder(data.order);
+
+          if (data.order.status === 'paid') {
+            clearInterval(interval);
+            setShowSuccessModal(true);
+          } else if (data.order.status === 'cancelled' || data.order.status === 'failed') {
+            clearInterval(interval);
+            Alert.alert('提示', data.order.status === 'cancelled' ? '订单已取消' : '支付失败');
+            router.back();
+          }
+        }
+      } catch (error) {
+        console.error('查询订单状态失败:', error);
+      }
+    }, 2000); // 每 2 秒查询一次
+
+    setPollingInterval(interval);
   };
 
   const handleCancel = () => {

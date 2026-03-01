@@ -8,6 +8,9 @@ import scenariosRouter from "./routes/scenarios";
 import ordersRouter from "./routes/orders";
 import templatesRouter from "./routes/templates";
 import favoritesRouter from "./routes/favorites";
+import paymentRouter from "./routes/payment";
+import { initializeWebSocketServer } from "./services/websocket.service";
+import { startOrderTimeoutChecker } from "./services/orderTimeout.service";
 
 dotenv.config();
 
@@ -32,6 +35,7 @@ app.use('/api/v1/scenarios', scenariosRouter);
 app.use('/api/v1/orders', ordersRouter);
 app.use('/api/v1/templates', templatesRouter);
 app.use('/api/v1/favorites', favoritesRouter);
+app.use('/api/v1/payment', paymentRouter);
 
 // Error handling
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -47,6 +51,12 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Not found', path: req.path });
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Server listening at http://localhost:${port}/`);
 });
+
+// 初始化 WebSocket 服务器
+initializeWebSocketServer(server);
+
+// 启动订单超时检查服务
+startOrderTimeoutChecker();

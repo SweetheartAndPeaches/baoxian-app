@@ -124,7 +124,10 @@ export default function WechatCopyScreen() {
                     borderColor: theme.primary,
                   },
                 ]}
-                onPress={() => setCopyType(type.id)}
+                onPress={() => {
+                  setCopyType(type.id);
+                  setCopy(null); // 切换类型时清除旧文案
+                }}
               >
                 <FontAwesome6
                   name={type.icon as any}

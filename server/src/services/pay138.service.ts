@@ -94,14 +94,29 @@ export async function query138PayOrder(mchOrderNo: string) {
       params,
       {
         headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Type': 'application/json',
         },
       }
     );
 
     console.log('[138Pay] 查询订单响应:', response.data);
 
-    return response.data;
+    // 检查返回码
+    if (response.data.code !== 0) {
+      console.error('[138Pay] 查询订单失败:', response.data.code, response.data.msg);
+      throw new Error(response.data.msg || '查询订单失败');
+    }
+
+    // 验证返回签名
+    if (response.data.sign) {
+      const isValid = verify138PaySign(response.data, PAY138_CONFIG.key);
+      if (!isValid) {
+        console.error('[138Pay] 查询订单返回签名验证失败');
+        throw new Error('返回签名验证失败');
+      }
+    }
+
+    return response.data.data;
   } catch (error: any) {
     console.error('[138Pay] 查询订单失败:', error);
     throw error;

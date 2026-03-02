@@ -116,7 +116,7 @@ export default function AvatarVideoScreen() {
         return {
           valid: false,
           dimensions,
-          error: `图片尺寸太小！\n当前尺寸: ${dimensions.width}x${dimensions.height}px\n要求: 宽度和高度都至少 300px\n\n请选择尺寸更大的图片。`
+          error: `图片尺寸太小！当前尺寸: ${dimensions.width}x${dimensions.height}px，要求: 宽度和高度都至少 300px。请选择尺寸更大的图片。`
         };
       }
 
@@ -126,7 +126,7 @@ export default function AvatarVideoScreen() {
         return {
           valid: false,
           dimensions,
-          error: `图片尺寸太大！\n当前尺寸: ${dimensions.width}x${dimensions.height}px\n要求: 宽度和高度都不超过 4096px\n\n请压缩或裁剪图片后再试。`
+          error: `图片尺寸太大！当前尺寸: ${dimensions.width}x${dimensions.height}px，要求: 宽度和高度都不超过 4096px。请压缩或裁剪图片后再试。`
         };
       }
 
@@ -136,7 +136,7 @@ export default function AvatarVideoScreen() {
       console.error('[验证图片] ❌ 验证过程出错:', error);
       return {
         valid: false,
-        error: `无法读取图片信息：${error instanceof Error ? error.message : '未知错误'}\n\n请确认图片格式正确（支持 JPG、PNG、WEBP 格式）。`
+        error: `无法读取图片信息: ${error instanceof Error ? error.message : '未知错误'}。请确认图片格式正确，支持 JPG、PNG、WEBP 格式。`
       };
     }
   };
@@ -171,9 +171,13 @@ export default function AvatarVideoScreen() {
 
       if (!validation.valid) {
         console.log('[选择图片] ❌ 验证失败，显示提示');
+        console.log('[选择图片] 错误详情:', validation);
+        const errorMessage = validation.error || '图片不符合要求，请选择尺寸在 300x300 到 4096x4096 之间的图片';
+        console.log('[选择图片] 实际显示的错误消息:', errorMessage);
+
         Alert.alert(
           '⚠️ 图片不符合要求',
-          validation.error || '图片不符合要求',
+          errorMessage,
           [
             { text: '我知道了', style: 'cancel' },
             { text: '重新选择', onPress: () => handlePickImage() },

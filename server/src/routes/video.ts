@@ -20,17 +20,64 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 限制 10MB
 });
 
+// 辅助函数：检测图片真实格式
+function detectImageFormat(buffer: Buffer): string | null {
+  if (buffer.length < 8) return null;
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47 &&
+      buffer[4] === 0x0D && buffer[5] === 0x0A && buffer[6] === 0x1A && buffer[7] === 0x0A) {
+    return 'image/png';
+  }
+
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) {
+    return 'image/jpeg';
+  }
+
+  // WebP: RIFF...WEBP
+  if (buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46 &&
+      buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50) {
+    return 'image/webp';
+  }
+
+  // GIF: GIF87a or GIF89a
+  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 &&
+      buffer[3] === 0x38 && (buffer[4] === 0x37 || buffer[4] === 0x39) && buffer[5] === 0x61) {
+    return 'image/gif';
+  }
+
+  // BMP: BM
+  if (buffer[0] === 0x42 && buffer[1] === 0x4D) {
+    return 'image/bmp';
+  }
+
+  return null;
+}
+
 // 辅助函数：验证图片尺寸
 function validateImageDimensions(buffer: Buffer, mimetype: string): { valid: boolean; width?: number; height?: number; error?: string } {
   try {
+    console.log('[validateImageDimensions] mimetype:', mimetype);
+    console.log('[validateImageDimensions] buffer前16字节:', Array.from(buffer.slice(0, 16)).map(b => '0x' + b.toString(16).padStart(2, '0')).join(' '));
+
+    // 检测真实格式
+    const actualFormat = detectImageFormat(buffer);
+    console.log('[validateImageDimensions] 检测到的真实格式:', actualFormat);
+
+    // 使用检测到的真实格式
+    const format = actualFormat || mimetype;
+
     // PNG 格式
-    if (mimetype === 'image/png') {
+    if (format === 'image/png') {
+      console.log('[validateImageDimensions] 使用PNG格式解析');
       if (buffer.length < 24) {
         return { valid: false, error: '图片文件太小，无法读取尺寸' };
       }
       // PNG IHDR 块位于第 16-24 字节
       const width = buffer.readUInt32BE(16);
       const height = buffer.readUInt32BE(20);
+      console.log('[validateImageDimensions] PNG尺寸:', width, 'x', height);
 
       if (width < 300) {
         return { valid: false, width, height, error: `图片宽度 ${width}px 小于最小要求 300px，请上传至少 300x300 的图片` };
@@ -44,7 +91,8 @@ function validateImageDimensions(buffer: Buffer, mimetype: string): { valid: boo
     }
 
     // JPEG 格式
-    if (mimetype === 'image/jpeg' || mimetype === 'image/jpg') {
+    if (format === 'image/jpeg') {
+      console.log('[validateImageDimensions] 使用JPEG格式解析');
       if (buffer.length < 4) {
         return { valid: false, error: '图片文件太小，无法读取尺寸' };
       }
@@ -58,6 +106,7 @@ function validateImageDimensions(buffer: Buffer, mimetype: string): { valid: boo
           }
           const height = buffer.readUInt16BE(i + 5);
           const width = buffer.readUInt16BE(i + 7);
+          console.log('[validateImageDimensions] JPEG尺寸:', width, 'x', height);
 
           if (width < 300) {
             return { valid: false, width, height, error: `图片宽度 ${width}px 小于最小要求 300px，请上传至少 300x300 的图片` };

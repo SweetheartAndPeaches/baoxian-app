@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image } from 'react-native';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
@@ -209,8 +211,59 @@ export default function AvatarVideoScreen() {
   };
 
   const handleDownload = async () => {
-    if (!videoUrl) return;
-    Alert.alert('提示', '请长按视频链接进行保存，或联系客服获取下载帮助');
+    if (!videoUrl) {
+      Alert.alert('提示', '没有可保存的视频');
+      return;
+    }
+
+    try {
+      console.log('开始下载视频:', videoUrl);
+
+      if (Platform.OS === 'web') {
+        // Web端：直接在新标签页打开
+        window.open(videoUrl, '_blank');
+        Alert.alert('提示', '视频将在新标签页打开，请右键选择"另存为"进行保存');
+      } else {
+        // 移动端：下载到本地然后分享
+        Alert.alert('下载中', '正在下载视频，请稍候...', [], { cancelable: true });
+
+        // 生成文件名
+        const timestamp = Date.now();
+        const filename = `avatar_video_${timestamp}.mp4`;
+
+        // 下载文件到本地缓存目录
+        const downloadResumable = (FileSystem as any).createDownloadResumable(
+          videoUrl,
+          `${(FileSystem as any).cacheDirectory}${filename}`
+        );
+
+        console.log('开始下载到:', `${(FileSystem as any).cacheDirectory}${filename}`);
+
+        const result = await downloadResumable.downloadAsync();
+        console.log('下载完成:', result);
+
+        if (result && result.uri) {
+          // 使用Sharing分享/保存文件
+          console.log('准备分享文件:', result.uri);
+          const isAvailable = await Sharing.isAvailableAsync();
+          console.log('Sharing可用:', isAvailable);
+
+          if (isAvailable) {
+            await Sharing.shareAsync(result.uri, {
+              mimeType: 'video/mp4',
+              dialogTitle: '保存视频',
+            });
+          } else {
+            Alert.alert('提示', '您的设备不支持保存功能');
+          }
+        } else {
+          Alert.alert('错误', '下载失败');
+        }
+      }
+    } catch (error: any) {
+      console.error('下载视频出错:', error);
+      Alert.alert('错误', `下载失败: ${error.message || '未知错误'}`);
+    }
   };
 
   const getAvatarStyleName = (styleId: string) => {

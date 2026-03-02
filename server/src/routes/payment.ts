@@ -22,23 +22,8 @@ const PAY138_CONFIG = {
 // 支付方式配置
 const PAYMENT_WAYS = {
   // 支付宝
-  ZFB_MIN: {
-    name: '支付宝扫码（小额）',
-    icon: 'alipay',
-    category: 'alipay',
-  },
   ZFB_YS: {
     name: '支付宝扫码',
-    icon: 'alipay',
-    category: 'alipay',
-  },
-  ZFB_H5: {
-    name: '支付宝 H5',
-    icon: 'alipay',
-    category: 'alipay',
-  },
-  ZFB_MAX: {
-    name: '支付宝大额',
     icon: 'alipay',
     category: 'alipay',
   },

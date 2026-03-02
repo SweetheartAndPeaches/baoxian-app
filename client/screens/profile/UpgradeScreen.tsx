@@ -22,30 +22,42 @@ export default function UpgradeScreen() {
     setLoading(planId);
 
     try {
-      // 创建订单
-      const orderResponse = await fetch(`${API_BASE_URL}/api/v1/orders`, {
+      // 直接调用支付创建接口，不先创建空订单
+      const planName = planId === 'personal' ? '个人版' : '企业版';
+
+      console.log('创建订单:', {
+        userId: 'demo-user-123',
+        productType: planId,
+        productName: planName,
+        amount,
+        wayCode: 'ZFB_YS',
+      });
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/payment/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: 'demo-user-123',
-          subscriptionType: planId,
+          productType: planId,
+          productName: planName,
           amount,
-          paymentMethod: 'alipay', // 默认使用支付宝
+          wayCode: 'ZFB_YS',
         }),
       });
 
-      const orderData = await orderResponse.json();
+      const data = await response.json();
 
-      if (!orderData.success) {
-        throw new Error(orderData.error || '创建订单失败');
+      if (!data.success) {
+        throw new Error(data.error || '创建支付订单失败');
       }
 
-      // 跳转到支付页面
+      // 跳转到支付页面，传递 138Pay 返回的订单 ID
       router.push('/profile/payment', {
-        orderId: orderData.order.id,
+        orderId: data.data.orderId,
         amount: amount.toString(),
         subscriptionType: planId,
         userId: 'demo-user-123',
+        paymentData: JSON.stringify(data.data),
       });
     } catch (error: any) {
       Alert.alert('错误', error.message || '创建订单失败');

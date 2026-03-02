@@ -30,7 +30,7 @@ export default function PaymentScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
-  const params = useSafeSearchParams<{ orderId: string; amount: string; subscriptionType: string; userId: string }>();
+  const params = useSafeSearchParams<{ orderId: string; amount: string; subscriptionType: string; userId: string; paymentData?: string }>();
 
   const [paymentMethod, setPaymentMethod] = useState<string>('ZFB_MIN');
   const [paymentWays, setPaymentWays] = useState<Record<string, PaymentWay[]>>({});
@@ -101,7 +101,65 @@ export default function PaymentScreen() {
   const handlePay = async () => {
     setLoading(true);
     try {
-      // 获取用户 ID
+      // 检查是否已经从升级页面传递了支付数据
+      const existingPaymentData = params.paymentData;
+
+      if (existingPaymentData) {
+        // 如果已经有支付数据，直接使用
+        console.log('使用已有的支付数据:', existingPaymentData);
+        const data = JSON.parse(existingPaymentData);
+
+        setPaymentData(data);
+        setOrder({ id: data.orderId, subscription_type: subscriptionType, amount, status: 'pending' });
+
+        // 处理支付方式
+        const paymentInfo = data.data || data;
+        const payUrl = paymentInfo?.payData || paymentInfo?.payUrl;
+        const codeUrl = paymentInfo?.codeUrl;
+
+        if (Platform.OS === 'web') {
+          // Web 端：根据返回的支付信息处理
+          if (payUrl) {
+            setQrCode(payUrl);
+            setShowQrModal(true);
+            startPollingPaymentStatus(data.orderId);
+          } else if (codeUrl) {
+            setQrCode(codeUrl);
+            setShowQrModal(true);
+            startPollingPaymentStatus(data.orderId);
+          } else {
+            startPollingPaymentStatus(data.orderId);
+          }
+        } else {
+          // 移动端：显示二维码或提示
+          if (codeUrl) {
+            setQrCode(codeUrl);
+            setShowQrModal(true);
+            startPollingPaymentStatus(data.orderId);
+          } else if (payUrl) {
+            Alert.alert(
+              '提示',
+              '请在浏览器中打开支付页面完成支付',
+              [
+                { text: '取消', style: 'cancel' },
+                {
+                  text: '打开',
+                  onPress: () => {
+                    Linking.openURL(payUrl);
+                    startPollingPaymentStatus(data.orderId);
+                  },
+                },
+              ]
+            );
+          } else {
+            startPollingPaymentStatus(data.orderId);
+          }
+        }
+        setLoading(false);
+        return;
+      }
+
+      // 如果没有支付数据，创建新订单
       const userId = params.userId || await AsyncStorage.getItem('userId');
 
       if (!userId) {
@@ -118,7 +176,7 @@ export default function PaymentScreen() {
         wayCode: paymentMethod,
       });
 
-      // 调用新的支付创建接口
+      // 调用支付创建接口
       const response = await fetch(`${API_BASE_URL}/api/v1/payment/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -139,7 +197,6 @@ export default function PaymentScreen() {
         setOrder({ id: data.data.orderId, subscription_type: subscriptionType, amount, status: 'pending' });
 
         // 处理支付方式
-        // 支付数据在 data.data.data 中
         const paymentData = data.data.data;
         const payUrl = paymentData?.payData || paymentData?.payUrl;
         const codeUrl = paymentData?.codeUrl;
@@ -147,12 +204,10 @@ export default function PaymentScreen() {
         if (Platform.OS === 'web') {
           // Web 端：根据返回的支付信息处理
           if (payUrl) {
-            // 有支付链接，显示支付链接给用户
-            setQrCode(payUrl); // 临时使用 qrCode 存储 payUrl
+            setQrCode(payUrl);
             setShowQrModal(true);
             startPollingPaymentStatus(data.data.orderId);
           } else if (codeUrl) {
-            // 有二维码，显示二维码
             setQrCode(codeUrl);
             setShowQrModal(true);
             startPollingPaymentStatus(data.data.orderId);
@@ -166,7 +221,6 @@ export default function PaymentScreen() {
             setShowQrModal(true);
             startPollingPaymentStatus(data.data.orderId);
           } else if (payUrl) {
-            // 提示用户在浏览器中打开
             Alert.alert(
               '提示',
               '请在浏览器中打开支付页面完成支付',

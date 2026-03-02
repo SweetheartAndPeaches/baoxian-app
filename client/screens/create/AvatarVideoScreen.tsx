@@ -98,13 +98,23 @@ export default function AvatarVideoScreen() {
   };
 
   const handleGenerate = async () => {
+    console.log('handleGenerate被调用，当前状态:', {
+      dialogue,
+      limits,
+      loading,
+      hasCustomImage: !!customAvatarImage,
+    });
+
     if (!dialogue.trim()) {
+      console.log('验证失败：台词为空');
       Alert.alert('提示', '请输入数字人台词');
       return;
     }
 
     // 检查生成次数限制
+    console.log('检查生成次数限制:', limits.video);
     if (limits.video.limit !== 999999 && limits.video.used >= limits.video.limit) {
+      console.log('验证失败：达到次数上限');
       Alert.alert(
         '生成次数已达上限',
         `您本月已使用 ${limits.video.used}/${limits.video.limit} 次数字人视频生成额度。\n\n升级套餐即可解锁更多生成次数。`,
@@ -119,7 +129,19 @@ export default function AvatarVideoScreen() {
       return;
     }
 
+    console.log('验证通过，准备生成视频');
+
     setLoading(true);
+    console.log('开始生成视频，参数:', {
+      dialogue,
+      avatarStyle,
+      scene,
+      hasCustomImage: !!customAvatarImage,
+      duration,
+      avatarDescription,
+      API_BASE_URL,
+    });
+
     try {
       const formData = new FormData();
 
@@ -133,14 +155,21 @@ export default function AvatarVideoScreen() {
 
       // 如果有自定义图片，上传图片
       if (customAvatarImage) {
+        console.log('准备上传自定义图片:', customAvatarImage);
         const file = await createFormDataFile(customAvatarImage, 'avatar.jpg', 'image/jpeg');
+        console.log('文件对象创建成功:', file);
         formData.append('avatarImage', file as any);
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/video/avatar-video`, {
+      const apiUrl = `${API_BASE_URL}/api/v1/video/avatar-video`;
+      console.log('发起API请求:', apiUrl);
+
+      const response = await fetch(apiUrl, {
         method: 'POST',
         body: formData, // 不设置 Content-Type，让浏览器自动设置
       });
+
+      console.log('收到API响应，状态码:', response.status, response.ok);
 
       // 检查HTTP状态码
       if (!response.ok) {
@@ -169,9 +198,12 @@ export default function AvatarVideoScreen() {
         Alert.alert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
-      console.error('生成视频时出错:', error); // 添加错误日志
+      console.error('生成视频时出错:', error);
+      console.error('错误堆栈:', error.stack);
+      console.error('错误信息:', error.message);
       Alert.alert('错误', error.message || '网络请求失败');
     } finally {
+      console.log('设置loading为false');
       setLoading(false);
     }
   };

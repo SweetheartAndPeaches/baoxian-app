@@ -1,13 +1,15 @@
 import crypto from 'crypto';
+import axios from 'axios';
 
-// 138Pay 支付工具函数
+// 138Pay 配置
+const PAY138_CONFIG = {
+  mchNo: process.env.PAY138_MCH_NO || '',
+  appId: process.env.PAY138_APP_ID || '',
+  key: process.env.PAY138_KEY || '',
+  apiUrl: 'https://138pay.vip',
+};
 
-/**
- * 生成 MD5 签名
- * @param params 待签名参数对象
- * @param key 商户密钥
- * @returns 签名值（大写）
- */
+// 生成 MD5 签名
 export function generate138PaySign(params: Record<string, any>, key: string): string {
   // 1. 过滤空值，按 ASCII 码从小到大排序
   const sortedKeys = Object.keys(params)
@@ -34,12 +36,7 @@ export function generate138PaySign(params: Record<string, any>, key: string): st
   return sign;
 }
 
-/**
- * 验证 138Pay 回调签名
- * @param params 回调参数
- * @param key 商户密钥
- * @returns 验证结果
- */
+// 验证 138Pay 回调签名
 export function verify138PaySign(params: Record<string, any>, key: string): boolean {
   const sign = params.sign;
 
@@ -56,21 +53,58 @@ export function verify138PaySign(params: Record<string, any>, key: string): bool
   return calculatedSign === sign;
 }
 
-/**
- * 生成商户订单号
- * @param userId 用户ID
- * @returns 订单号
- */
+// 生成商户订单号
 export function generateMchOrderNo(userId: string): string {
   const timestamp = Date.now();
   const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
   return `BZ${userId.substring(0, 6)}${timestamp}${random}`;
 }
 
-/**
- * 获取当前时间戳（13位，精确到毫秒）
- * @returns 时间戳字符串
- */
+// 获取当前时间戳（13位，精确到毫秒）
 export function getReqTime(): string {
   return Date.now().toString();
 }
+
+/**
+ * 查询 138Pay 订单状态
+ * @param mchOrderNo 商户订单号
+ * @returns 订单信息
+ */
+export async function query138PayOrder(mchOrderNo: string) {
+  try {
+    const reqTime = getReqTime();
+
+    const params: any = {
+      mchNo: PAY138_CONFIG.mchNo,
+      appId: PAY138_CONFIG.appId,
+      mchOrderNo: mchOrderNo,
+      reqTime: reqTime,
+      version: '1.0',
+      signType: 'MD5',
+    };
+
+    // 生成签名
+    const sign = generate138PaySign(params, PAY138_CONFIG.key);
+    params.sign = sign;
+
+    console.log('[138Pay] 查询订单请求:', params);
+
+    const response = await axios.post(
+      `${PAY138_CONFIG.apiUrl}/api/pay/query`,
+      params,
+      {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }
+    );
+
+    console.log('[138Pay] 查询订单响应:', response.data);
+
+    return response.data;
+  } catch (error: any) {
+    console.error('[138Pay] 查询订单失败:', error);
+    throw error;
+  }
+}
+

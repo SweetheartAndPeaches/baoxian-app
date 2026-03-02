@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity, Modal, Image, Alert, Platform, Linking } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
-import { useWebSocket } from '@/hooks/useWebSocket';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
@@ -46,26 +45,6 @@ export default function PaymentScreen() {
 
   const amount = parseFloat(params.amount || '99');
   const subscriptionType = params.subscriptionType || 'personal';
-
-  // WebSocket 连接
-  const { lastMessage, clearLastMessage } = useWebSocket(params.userId || null);
-
-  // 监听 WebSocket 消息
-  useEffect(() => {
-    if (lastMessage) {
-      if (lastMessage.type === 'payment_success') {
-        setShowSuccessModal(true);
-        setShowQrModal(false);
-        if (pollingInterval) {
-          clearInterval(pollingInterval);
-        }
-      } else if (lastMessage.type === 'payment_failed' || lastMessage.type === 'order_cancelled') {
-        Alert.alert('提示', lastMessage.type === 'order_cancelled' ? '订单已超时取消' : '支付失败');
-        router.back();
-      }
-      clearLastMessage();
-    }
-  }, [lastMessage, clearLastMessage, router, pollingInterval]);
 
   const getSubscriptionName = (type: string) => {
     switch (type) {

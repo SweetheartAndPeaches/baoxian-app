@@ -11,6 +11,7 @@ import favoritesRouter from "./routes/favorites";
 import paymentRouter from "./routes/payment";
 import { initializeWebSocketServer } from "./services/websocket.service";
 import { startOrderTimeoutChecker } from "./services/orderTimeout.service";
+import { startOrderQueryService } from "./services/orderQuery.service";
 
 dotenv.config();
 
@@ -60,3 +61,6 @@ initializeWebSocketServer(server);
 
 // 启动订单超时检查服务
 startOrderTimeoutChecker();
+
+// 启动定时查单服务
+startOrderQueryService();

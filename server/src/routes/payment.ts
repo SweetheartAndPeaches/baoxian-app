@@ -6,6 +6,7 @@ import {
   verify138PaySign,
   generateMchOrderNo,
   getReqTime,
+  query138PayOrder,
 } from '../services/pay138.service';
 
 const router = Router();
@@ -15,8 +16,6 @@ const PAY138_CONFIG = {
   mchNo: process.env.PAY138_MCH_NO || '',
   appId: process.env.PAY138_APP_ID || '',
   key: process.env.PAY138_KEY || '',
-  notifyUrl: `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:5000'}/api/v1/payment/138pay/notify`,
-  returnUrl: `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:5000'}/payment/success`,
   apiUrl: 'https://138pay.vip/api/pay/unifiedOrder',
 };
 
@@ -86,8 +85,6 @@ router.post('/create', async (req, res) => {
       currency: 'CNY',
       subject: productName,
       body: `保展AI助手-${productName}`,
-      notifyUrl: PAY138_CONFIG.notifyUrl,
-      returnUrl: PAY138_CONFIG.returnUrl,
       reqTime: reqTime,
       version: '1.0',
       signType: 'MD5',
@@ -180,101 +177,7 @@ router.get('/methods', async (req, res) => {
 });
 
 /**
- * 138Pay 支付回调
- * POST /api/v1/payment/138pay/notify
- */
-router.post('/138pay/notify', async (req, res) => {
-  try {
-    console.log('[支付回调] 收到 138Pay 回调:', req.body);
-
-    // 解析 URL 编码的参数
-    const params = req.body;
-
-    // 验证签名
-    if (!verify138PaySign(params, PAY138_CONFIG.key)) {
-      console.error('[支付回调] 签名验证失败');
-      return res.status(400).send('fail');
-    }
-
-    const { payOrderId, mchOrderNo, state, amount, wayCode, subject } = params;
-
-    console.log('[支付回调] 订单信息:', { payOrderId, mchOrderNo, state, amount, wayCode });
-
-    // 查询订单
-    const client = getSupabaseClient();
-    const { data: order, error: orderError } = await client
-      .from('orders')
-      .select('*')
-      .eq('id', mchOrderNo)
-      .single();
-
-    if (orderError || !order) {
-      console.error('[支付回调] 订单不存在:', mchOrderNo);
-      return res.status(400).send('fail');
-    }
-
-    // 检查金额是否匹配（138Pay 返回的是分）
-    const orderAmountInCents = Math.round(order.amount * 100);
-    if (parseInt(amount) !== orderAmountInCents) {
-      console.error('[支付回调] 金额不匹配:', amount, orderAmountInCents);
-      return res.status(400).send('fail');
-    }
-
-    // 检查订单状态，避免重复处理
-    if (order.status === 'paid') {
-      console.log('[支付回调] 订单已处理，跳过');
-      return res.send('success');
-    }
-
-    // 更新订单状态
-    if (state === 2) {
-      // 2 表示支付成功
-      console.log('[支付回调] 订单支付成功，更新状态');
-
-      const { error: updateError } = await client
-        .from('orders')
-        .update({
-          status: 'paid',
-          transaction_id: payOrderId,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', mchOrderNo);
-
-      if (updateError) {
-        console.error('[支付回调] 更新订单状态失败:', updateError);
-        return res.status(500).send('fail');
-      }
-
-      // 更新用户订阅信息
-      const expiresAt = new Date();
-      expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-      const { error: userUpdateError } = await client
-        .from('users')
-        .update({
-          subscription_type: order.subscription_type,
-          subscription_expires_at: expiresAt.toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', order.user_id);
-
-      if (userUpdateError) {
-        console.error('[支付回调] 更新用户订阅失败:', userUpdateError);
-      }
-
-      console.log('[支付回调] 订单处理成功:', mchOrderNo);
-    }
-
-    // 返回 success 表示处理成功（必须是小写）
-    res.send('success');
-  } catch (error: any) {
-    console.error('[支付回调] 处理失败:', error);
-    res.status(500).send('fail');
-  }
-});
-
-/**
- * 查询订单状态
+ * 查询订单状态（主动查询 138Pay）
  * GET /api/v1/payment/order/:orderId
  */
 router.get('/order/:orderId', async (req, res) => {
@@ -282,6 +185,7 @@ router.get('/order/:orderId', async (req, res) => {
     const { orderId } = req.params;
     const client = getSupabaseClient();
 
+    // 查询订单
     const { data: order, error } = await client
       .from('orders')
       .select('*')
@@ -290,6 +194,92 @@ router.get('/order/:orderId', async (req, res) => {
 
     if (error || !order) {
       return res.status(404).json({ error: '订单不存在' });
+    }
+
+    // 如果订单状态是 pending，主动查询 138Pay
+    if (order.status === 'pending') {
+      console.log('[支付] 订单待支付，查询 138Pay 订单状态:', orderId);
+
+      try {
+        const queryResult = await query138PayOrder(orderId);
+
+        console.log('[支付] 138Pay 查询结果:', queryResult);
+
+        // 138Pay 订单状态：
+        // 0: 订单生成
+        // 1: 支付中
+        // 2: 支付成功
+        // 3: 支付失败
+        // 4: 已撤销
+        // 5: 已退款
+        // 6: 已关闭
+        const state = queryResult.state;
+
+        if (state === 2) {
+          // 支付成功，更新订单状态
+          console.log('[支付] 订单支付成功，更新状态:', orderId);
+
+          await client
+            .from('orders')
+            .update({
+              status: 'paid',
+              transaction_id: queryResult.payOrderId,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', orderId);
+
+          // 更新用户订阅信息
+          const expiresAt = new Date();
+          expiresAt.setMonth(expiresAt.getMonth() + 1);
+
+          await client
+            .from('users')
+            .update({
+              subscription_type: order.subscription_type,
+              subscription_expires_at: expiresAt.toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', order.user_id);
+
+          // 重新查询订单
+          const { data: updatedOrder } = await client
+            .from('orders')
+            .select('*')
+            .eq('id', orderId)
+            .single();
+
+          return res.json({
+            success: true,
+            data: updatedOrder,
+          });
+        } else if (state === 3 || state === 4 || state === 6) {
+          // 支付失败、已撤销、已关闭
+          console.log('[支付] 订单失败/关闭:', orderId);
+
+          await client
+            .from('orders')
+            .update({
+              status: 'failed',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', orderId);
+
+          // 重新查询订单
+          const { data: updatedOrder } = await client
+            .from('orders')
+            .select('*')
+            .eq('id', orderId)
+            .single();
+
+          return res.json({
+            success: true,
+            data: updatedOrder,
+          });
+        }
+      } catch (queryError) {
+        console.error('[支付] 查询 138Pay 订单失败:', queryError);
+        // 查询失败，返回本地订单状态
+      }
     }
 
     res.json({

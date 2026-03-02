@@ -9,3 +9,11 @@ expo-env.d.ts
 .DS_Store
 logs/
 *.tsbuildinfo
+
+# 环境变量文件
+.env
+.env.production
+.env.*.local
+
+# 敏感配置
+**/.env.production

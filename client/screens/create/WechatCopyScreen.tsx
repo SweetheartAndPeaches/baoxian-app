@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
+import CustomAlert from '@/components/CustomAlert';
 import { createStyles } from './WechatCopyStyles';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
@@ -41,6 +42,8 @@ export default function WechatCopyScreen() {
   const [loading, setLoading] = useState(false);
   const [copy, setCopy] = useState<any>(null);
   const [limits, setLimits] = useState<{ wechat: { used: number; limit: number } }>({ wechat: { used: 0, limit: 0 } });
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertConfig, setAlertConfig] = useState<{ title: string; message: string; buttons?: any[] }>({ title: '', message: '' });
 
   useEffect(() => {
     fetchLimits();
@@ -58,9 +61,14 @@ export default function WechatCopyScreen() {
     }
   };
 
+  const showAlert = (title: string, message: string, buttons?: any[]) => {
+    setAlertConfig({ title, message, buttons });
+    setAlertVisible(true);
+  };
+
   const handleGenerate = async () => {
     if (!productName.trim() && !keywords.trim()) {
-      Alert.alert('提示', '请输入产品名称或关键词');
+      showAlert('提示', '请输入产品名称或关键词');
       return;
     }
 
@@ -69,14 +77,17 @@ export default function WechatCopyScreen() {
 
     if (limits.wechat.limit === 0) {
       console.log('[限制检查] 未订阅，显示订阅提示');
-      Alert.alert(
+      showAlert(
         '请先订阅',
         '您当前未订阅任何套餐，无法使用生成功能。\n\n请升级套餐后继续使用。',
         [
           { text: '取消', style: 'cancel' },
           {
             text: '升级套餐',
-            onPress: () => router.push('/profile/upgrade'),
+            onPress: () => {
+              setAlertVisible(false);
+              router.push('/profile/upgrade');
+            },
           },
         ]
       );
@@ -85,14 +96,17 @@ export default function WechatCopyScreen() {
 
     if (limits.wechat.limit !== 999999 && limits.wechat.used >= limits.wechat.limit) {
       console.log('[限制检查] 次数用完，显示升级提示');
-      Alert.alert(
+      showAlert(
         '生成次数已达上限',
         `您本月已使用 ${limits.wechat.used}/${limits.wechat.limit} 次微信文案生成额度。\n\n升级套餐即可解锁更多生成次数。`,
         [
           { text: '取消', style: 'cancel' },
           {
             text: '升级套餐',
-            onPress: () => router.push('/profile/upgrade'),
+            onPress: () => {
+              setAlertVisible(false);
+              router.push('/profile/upgrade');
+            },
           },
         ]
       );
@@ -127,7 +141,7 @@ export default function WechatCopyScreen() {
           console.log('[生成请求] 解析错误失败:', e);
         }
         console.log('[生成请求] 显示错误提示:', errorMsg);
-        Alert.alert('错误', errorMsg);
+        showAlert('错误', errorMsg);
         return;
       }
 
@@ -138,11 +152,11 @@ export default function WechatCopyScreen() {
         fetchLimits();
       } else {
         console.log('[生成请求] 业务错误:', data.error);
-        Alert.alert('错误', data.error || '生成失败');
+        showAlert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
       console.log('[生成请求] 网络错误:', error);
-      Alert.alert('错误', error.message || '网络请求失败');
+      showAlert('错误', error.message || '网络请求失败');
     } finally {
       setLoading(false);
     }
@@ -365,6 +379,14 @@ export default function WechatCopyScreen() {
           </ThemedView>
         )}
       </ScrollView>
+
+      <CustomAlert
+        visible={alertVisible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onClose={() => setAlertVisible(false)}
+      />
     </Screen>
   );
 }

@@ -243,6 +243,13 @@ function getAvatarPrompt(avatarStyle: string, description: string, dialogue: str
 // AI生成数字人视频（支持自定义形象图片上传）
 router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
   try {
+    console.log('[avatar-video] 收到请求，body:', JSON.stringify(req.body, null, 2));
+    console.log('[avatar-video] 收到文件:', req.file ? {
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+    } : '无文件');
+
     // 从 FormData 中获取字段
     const userId = req.body.userId;
     const avatarStyle = req.body.avatarStyle;
@@ -251,15 +258,27 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
     const dialogue = req.body.dialogue;
     const duration = parseInt(req.body.duration) || 5;
 
+    console.log('[avatar-video] 解析后的参数:', {
+      userId,
+      avatarStyle,
+      scene,
+      avatarDescription,
+      dialogue,
+      duration,
+    });
+
     if (!userId || !dialogue) {
+      console.error('[avatar-video] 验证失败：userId或dialogue为空');
       return res.status(400).json({ error: 'userId和dialogue不能为空' });
     }
 
     if (!avatarStyle || !['professional', 'friendly', 'dynamic'].includes(avatarStyle)) {
+      console.error('[avatar-video] 验证失败：avatarStyle无效', avatarStyle);
       return res.status(400).json({ error: 'avatarStyle参数无效' });
     }
 
     if (!['office', 'product', 'interaction', 'family', 'outdoor'].includes(scene)) {
+      console.error('[avatar-video] 验证失败：scene无效', scene);
       return res.status(400).json({ error: 'scene参数无效' });
     }
 
@@ -278,9 +297,13 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
     // 处理自定义形象图片
     let firstFrameUrl: string | undefined;
     if (req.file) {
+      console.log('[avatar-video] 开始处理自定义图片');
       // 验证图片尺寸
       const dimensionCheck = validateImageDimensions(req.file.buffer, req.file.mimetype);
+      console.log('[avatar-video] 图片尺寸验证结果:', dimensionCheck);
+
       if (!dimensionCheck.valid) {
+        console.error('[avatar-video] 图片尺寸验证失败:', dimensionCheck.error);
         return res.status(400).json({
           error: dimensionCheck.error,
           currentSize: dimensionCheck.width && dimensionCheck.height
@@ -291,11 +314,13 @@ router.post('/avatar-video', upload.single('avatarImage'), async (req, res) => {
       }
 
       // 上传图片到对象存储
+      console.log('[avatar-video] 开始上传到对象存储');
       firstFrameUrl = await uploadImageToObjectStorage(
         req.file.buffer,
         req.file.originalname,
         req.file.mimetype
       );
+      console.log('[avatar-video] 对象存储上传完成，URL:', firstFrameUrl);
     }
 
     // 构建提示词

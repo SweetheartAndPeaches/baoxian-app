@@ -58,7 +58,7 @@ export default function UpgradeScreen() {
     {
       id: 'personal',
       name: '个人版',
-      price: '¥99/月',
+      price: '¥20/月',
       yearlyPrice: '¥999/年',
       features: [
         '短视频脚本：50次/月',
@@ -139,7 +139,7 @@ export default function UpgradeScreen() {
 
               <TouchableOpacity
                 style={[styles.upgradeButton, { backgroundColor: theme.primary }]}
-                onPress={() => handleUpgrade(plan.id, plan.id === 'personal' ? 99 : 999)}
+                onPress={() => handleUpgrade(plan.id, plan.id === 'personal' ? 20 : 999)}
                 disabled={loading === plan.id}
               >
                 {loading === plan.id ? (

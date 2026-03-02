@@ -82,46 +82,68 @@ export default function AvatarVideoScreen() {
   };
 
   // 检查图片是否符合要求
-  const validateImageFile = async (uri: string): Promise<{ valid: boolean; error?: string }> => {
+  const validateImageFile = async (uri: string, asset?: any): Promise<{ valid: boolean; error?: string; dimensions?: { width: number; height: number } }> => {
     try {
-      // 获取图片尺寸
-      const dimensions = await new Promise<{ width: number; height: number }>((resolve, reject) => {
-        Image.getSize(
-          uri,
-          (width, height) => resolve({ width, height }),
-          (error) => reject(error)
-        );
-      });
+      let dimensions: { width: number; height: number };
 
-      console.log('图片尺寸:', dimensions);
+      // 优先使用 asset 中的尺寸信息（如果有）
+      if (asset && asset.width && asset.height) {
+        console.log('[验证图片] 使用 asset 中的尺寸:', asset.width, asset.height);
+        dimensions = { width: asset.width, height: asset.height };
+      } else {
+        // 否则使用 Image.getSize 获取
+        console.log('[验证图片] 调用 Image.getSize 获取尺寸...');
+        dimensions = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+          Image.getSize(
+            uri,
+            (width, height) => {
+              console.log('[验证图片] Image.getSize 成功:', width, height);
+              resolve({ width, height });
+            },
+            (error) => {
+              console.error('[验证图片] Image.getSize 失败:', error);
+              reject(error);
+            }
+          );
+        });
+      }
+
+      console.log('[验证图片] 最终图片尺寸:', dimensions);
 
       // 检查最小尺寸
       if (dimensions.width < 300 || dimensions.height < 300) {
+        console.log('[验证图片] ❌ 尺寸太小');
         return {
           valid: false,
+          dimensions,
           error: `图片尺寸太小！\n当前尺寸: ${dimensions.width}x${dimensions.height}px\n要求: 宽度和高度都至少 300px\n\n请选择尺寸更大的图片。`
         };
       }
 
       // 检查最大尺寸
       if (dimensions.width > 4096 || dimensions.height > 4096) {
+        console.log('[验证图片] ❌ 尺寸太大');
         return {
           valid: false,
+          dimensions,
           error: `图片尺寸太大！\n当前尺寸: ${dimensions.width}x${dimensions.height}px\n要求: 宽度和高度都不超过 4096px\n\n请压缩或裁剪图片后再试。`
         };
       }
 
-      return { valid: true };
+      console.log('[验证图片] ✅ 验证通过');
+      return { valid: true, dimensions };
     } catch (error) {
-      console.error('验证图片失败:', error);
+      console.error('[验证图片] ❌ 验证过程出错:', error);
       return {
         valid: false,
-        error: '无法读取图片信息，请确认图片格式正确（支持 JPG、PNG、WEBP 格式）。'
+        error: `无法读取图片信息：${error instanceof Error ? error.message : '未知错误'}\n\n请确认图片格式正确（支持 JPG、PNG、WEBP 格式）。`
       };
     }
   };
 
   const handlePickImage = async () => {
+    console.log('[选择图片] 📱 开始选择图片...');
+
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert('提示', '需要相册权限才能选择图片');
@@ -134,16 +156,24 @@ export default function AvatarVideoScreen() {
       quality: 0.8,
     });
 
+    console.log('[选择图片] 选择结果:', result);
+
     if (!result.canceled && result.assets[0]) {
-      console.log('选择图片:', result.assets[0].uri);
-      
+      const asset = result.assets[0];
+      const imageUri = asset.uri;
+      console.log('[选择图片] 已选择图片:', imageUri);
+      console.log('[选择图片] Asset 对象:', asset);
+
       // 立即验证图片
-      const validation = await validateImageFile(result.assets[0].uri);
-      
+      console.log('[选择图片] 🔍 开始验证...');
+      const validation = await validateImageFile(imageUri, asset);
+      console.log('[选择图片] 验证结果:', validation);
+
       if (!validation.valid) {
+        console.log('[选择图片] ❌ 验证失败，显示提示');
         Alert.alert(
-          '图片不符合要求',
-          validation.error,
+          '⚠️ 图片不符合要求',
+          validation.error || '图片不符合要求',
           [
             { text: '我知道了', style: 'cancel' },
             { text: '重新选择', onPress: () => handlePickImage() },
@@ -152,8 +182,9 @@ export default function AvatarVideoScreen() {
         return;
       }
 
-      setCustomAvatarImage(result.assets[0].uri);
-      Alert.alert('成功', '图片上传成功，符合要求');
+      console.log('[选择图片] ✅ 验证成功，设置图片');
+      setCustomAvatarImage(imageUri);
+      Alert.alert('✅ 成功', '图片上传成功，符合要求');
     }
   };
 

@@ -213,6 +213,22 @@ export default function AvatarVideoScreen() {
 
     // 检查生成次数限制
     console.log('检查生成次数限制:', limits.video);
+    if (limits.video.limit === 0) {
+      console.log('验证失败：未订阅');
+      Alert.alert(
+        '请先订阅',
+        '您当前未订阅任何套餐，无法使用生成功能。\n\n请升级套餐后继续使用。',
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '升级套餐',
+            onPress: () => router.push('/profile/upgrade'),
+          },
+        ]
+      );
+      return;
+    }
+
     if (limits.video.limit !== 999999 && limits.video.used >= limits.video.limit) {
       console.log('验证失败：达到次数上限');
       Alert.alert(

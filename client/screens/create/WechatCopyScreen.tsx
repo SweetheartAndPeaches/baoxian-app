@@ -65,6 +65,21 @@ export default function WechatCopyScreen() {
     }
 
     // 检查生成次数限制
+    if (limits.wechat.limit === 0) {
+      Alert.alert(
+        '请先订阅',
+        '您当前未订阅任何套餐，无法使用生成功能。\n\n请升级套餐后继续使用。',
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '升级套餐',
+            onPress: () => router.push('/profile/upgrade'),
+          },
+        ]
+      );
+      return;
+    }
+
     if (limits.wechat.limit !== 999999 && limits.wechat.used >= limits.wechat.limit) {
       Alert.alert(
         '生成次数已达上限',
@@ -94,6 +109,11 @@ export default function WechatCopyScreen() {
           keywords,
         }),
       });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `请求失败 (${response.status})`);
+      }
 
       const data = await response.json();
       if (data.success) {

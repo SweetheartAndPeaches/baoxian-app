@@ -86,6 +86,16 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'center',
       padding: Spacing.xl,
     },
+    imageRequirements: {
+      padding: Spacing.md,
+      marginBottom: Spacing.md,
+      borderRadius: BorderRadius.md,
+    },
+    requirementItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: Spacing.xs,
+    },
     removeImageButton: {
       flexDirection: 'row',
       alignItems: 'center',

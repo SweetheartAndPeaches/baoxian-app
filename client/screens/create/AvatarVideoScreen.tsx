@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image, Platform } from 'react-native';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image, Platform, Dimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -81,6 +81,46 @@ export default function AvatarVideoScreen() {
     }
   };
 
+  // 检查图片是否符合要求
+  const validateImageFile = async (uri: string): Promise<{ valid: boolean; error?: string }> => {
+    try {
+      // 获取图片尺寸
+      const dimensions = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+        Image.getSize(
+          uri,
+          (width, height) => resolve({ width, height }),
+          (error) => reject(error)
+        );
+      });
+
+      console.log('图片尺寸:', dimensions);
+
+      // 检查最小尺寸
+      if (dimensions.width < 300 || dimensions.height < 300) {
+        return {
+          valid: false,
+          error: `图片尺寸太小！\n当前尺寸: ${dimensions.width}x${dimensions.height}px\n要求: 宽度和高度都至少 300px\n\n请选择尺寸更大的图片。`
+        };
+      }
+
+      // 检查最大尺寸
+      if (dimensions.width > 4096 || dimensions.height > 4096) {
+        return {
+          valid: false,
+          error: `图片尺寸太大！\n当前尺寸: ${dimensions.width}x${dimensions.height}px\n要求: 宽度和高度都不超过 4096px\n\n请压缩或裁剪图片后再试。`
+        };
+      }
+
+      return { valid: true };
+    } catch (error) {
+      console.error('验证图片失败:', error);
+      return {
+        valid: false,
+        error: '无法读取图片信息，请确认图片格式正确（支持 JPG、PNG、WEBP 格式）。'
+      };
+    }
+  };
+
   const handlePickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -95,7 +135,25 @@ export default function AvatarVideoScreen() {
     });
 
     if (!result.canceled && result.assets[0]) {
+      console.log('选择图片:', result.assets[0].uri);
+      
+      // 立即验证图片
+      const validation = await validateImageFile(result.assets[0].uri);
+      
+      if (!validation.valid) {
+        Alert.alert(
+          '图片不符合要求',
+          validation.error,
+          [
+            { text: '我知道了', style: 'cancel' },
+            { text: '重新选择', onPress: () => handlePickImage() },
+          ]
+        );
+        return;
+      }
+
       setCustomAvatarImage(result.assets[0].uri);
+      Alert.alert('成功', '图片上传成功，符合要求');
     }
   };
 
@@ -374,6 +432,29 @@ export default function AvatarVideoScreen() {
           <ThemedText variant="body" color={theme.textPrimary} style={styles.label}>
             自定义形象（可选）
           </ThemedText>
+
+          {/* 图片要求说明 */}
+          <ThemedView level="tertiary" style={styles.imageRequirements}>
+            <View style={styles.requirementItem}>
+              <FontAwesome6 name="circle-check" size={14} color={theme.success} />
+              <ThemedText variant="caption" color={theme.textSecondary} style={{ marginLeft: Spacing.xs }}>
+                最小尺寸: 300x300px
+              </ThemedText>
+            </View>
+            <View style={styles.requirementItem}>
+              <FontAwesome6 name="circle-check" size={14} color={theme.success} />
+              <ThemedText variant="caption" color={theme.textSecondary} style={{ marginLeft: Spacing.xs }}>
+                最大尺寸: 4096x4096px
+              </ThemedText>
+            </View>
+            <View style={styles.requirementItem}>
+              <FontAwesome6 name="circle-check" size={14} color={theme.success} />
+              <ThemedText variant="caption" color={theme.textSecondary} style={{ marginLeft: Spacing.xs }}>
+                支持格式: JPG、PNG、WEBP
+              </ThemedText>
+            </View>
+          </ThemedView>
+
           <TouchableOpacity
             style={[styles.uploadButton, { borderColor: theme.border }]}
             onPress={handlePickImage}

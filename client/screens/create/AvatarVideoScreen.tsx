@@ -230,7 +230,8 @@ export default function AvatarVideoScreen() {
     }
 
     if (limits.video.limit !== 999999 && limits.video.used >= limits.video.limit) {
-      console.log('验证失败：达到次数上限');
+      console.log('[限制检查] 次数用完，显示升级提示');
+      console.log('[限制检查] 准备调用 Alert.alert...');
       Alert.alert(
         '生成次数已达上限',
         `您本月已使用 ${limits.video.used}/${limits.video.limit} 次数字人视频生成额度。\n\n升级套餐即可解锁更多生成次数。`,
@@ -242,6 +243,7 @@ export default function AvatarVideoScreen() {
           },
         ]
       );
+      console.log('[限制检查] Alert.alert 已调用');
       return;
     }
 
@@ -292,10 +294,13 @@ export default function AvatarVideoScreen() {
         let errorMessage = `请求失败，状态码: ${response.status}`;
         try {
           const errorData = await response.json();
+          console.log('[生成请求] 错误数据:', errorData);
           errorMessage = errorData.error || errorMessage;
         } catch (e) {
+          console.log('[生成请求] 解析错误失败:', e);
           // 如果无法解析JSON，使用默认错误信息
         }
+        console.log('[生成请求] 显示错误提示:', errorMessage);
         Alert.alert('错误', errorMessage);
         setLoading(false);
         return;
@@ -314,6 +319,7 @@ export default function AvatarVideoScreen() {
         Alert.alert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
+      console.log('[生成请求] 网络错误:', error);
       console.error('生成视频时出错:', error);
       console.error('错误堆栈:', error.stack);
       console.error('错误信息:', error.message);

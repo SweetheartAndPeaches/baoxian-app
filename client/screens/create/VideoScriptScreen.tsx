@@ -43,7 +43,10 @@ export default function VideoScriptScreen() {
     }
 
     // 检查生成次数限制
+    console.log('[检查限制] video:', limits.video);
+
     if (limits.video.limit === 0) {
+      console.log('[限制检查] 未订阅，显示订阅提示');
       Alert.alert(
         '请先订阅',
         '您当前未订阅任何套餐，无法使用生成功能。\n\n请升级套餐后继续使用。',
@@ -59,6 +62,7 @@ export default function VideoScriptScreen() {
     }
 
     if (limits.video.limit !== 999999 && limits.video.used >= limits.video.limit) {
+      console.log('[限制检查] 次数用完，显示升级提示');
       Alert.alert(
         '生成次数已达上限',
         `您本月已使用 ${limits.video.used}/${limits.video.limit} 次短视频脚本生成额度。\n\n升级套餐即可解锁更多生成次数。`,
@@ -73,6 +77,7 @@ export default function VideoScriptScreen() {
       return;
     }
 
+    console.log('[限制检查] 通过，开始生成');
     setLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/content/video-script`, {
@@ -87,20 +92,34 @@ export default function VideoScriptScreen() {
         }),
       });
 
+      console.log('[生成请求] 响应状态:', response.status, response.ok);
+
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `请求失败 (${response.status})`);
+        let errorMsg = `请求失败 (${response.status})`;
+        try {
+          const errorData = await response.json();
+          console.log('[生成请求] 错误数据:', errorData);
+          errorMsg = errorData.error || errorMsg;
+        } catch (e) {
+          console.log('[生成请求] 解析错误失败:', e);
+        }
+        console.log('[生成请求] 显示错误提示:', errorMsg);
+        Alert.alert('错误', errorMsg);
+        return;
       }
 
       const data = await response.json();
+      console.log('[生成请求] 成功响应:', data);
       if (data.success) {
         setScript(data.script);
         // 更新生成次数
         fetchLimits();
       } else {
+        console.log('[生成请求] 业务错误:', data.error);
         Alert.alert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
+      console.log('[生成请求] 网络错误:', error);
       Alert.alert('错误', error.message || '网络请求失败');
     } finally {
       setLoading(false);

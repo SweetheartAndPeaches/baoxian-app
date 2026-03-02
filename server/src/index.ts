@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import path from "path";
+import { fileURLToPath } from "url";
 import usersRouter from "./routes/users";
 import contentRouter from "./routes/content";
 import videoRouter from "./routes/video";
@@ -13,7 +15,10 @@ import { initializeWebSocketServer } from "./services/websocket.service";
 import { startOrderTimeoutChecker } from "./services/orderTimeout.service";
 import { startOrderQueryService } from "./services/orderQuery.service";
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.join(__dirname, '../.env') });
 
 const app = express();
 const port = process.env.PORT || 9091;

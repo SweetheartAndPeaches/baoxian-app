@@ -7,17 +7,10 @@ import {
   generateMchOrderNo,
   getReqTime,
   query138PayOrder,
+  getPay138Config,
 } from '../services/pay138.service';
 
 const router = Router();
-
-// 138Pay 配置
-const PAY138_CONFIG = {
-  mchNo: process.env.PAY138_MCH_NO || '',
-  appId: process.env.PAY138_APP_ID || '',
-  key: process.env.PAY138_KEY || '',
-  apiUrl: 'https://138pay.vip/api/pay/unifiedOrder',
-};
 
 // 支付方式配置
 const PAYMENT_WAYS = {
@@ -65,38 +58,9 @@ router.post('/create', async (req, res) => {
     // 订单金额转换为分（不带小数点）
     const amountInCents = Math.round(amount * 100);
 
-    // 构建请求参数
-    const params: any = {
-      mchNo: PAY138_CONFIG.mchNo,
-      appId: PAY138_CONFIG.appId,
-      mchOrderNo: mchOrderNo,
-      wayCode: wayCode,
-      amount: amountInCents,
-      currency: 'CNY',
-      subject: productName,
-      body: `保展AI助手-${productName}`,
-      reqTime: reqTime,
-      version: '1.0',
-      signType: 'MD5',
-    };
-
-    // 生成签名
-    const sign = generate138PaySign(params, PAY138_CONFIG.key);
-    params.sign = sign;
-
-    console.log('[支付] 138Pay 请求参数:', params);
-
-    // 发起请求到 138Pay
-    const response = await axios.post(PAY138_CONFIG.apiUrl, params, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    console.log('[支付] 138Pay 响应:', response.data);
-
-    // 保存订单到数据库
     const client = getSupabaseClient();
+
+    // 步骤 1：先保存订单到数据库
     const { data: order, error: orderError } = await client
       .from('orders')
       .insert({
@@ -118,14 +82,95 @@ router.post('/create', async (req, res) => {
       return res.status(500).json({ error: '保存订单失败' });
     }
 
-    // 返回支付信息
-    res.json({
-      success: true,
-      data: {
+    console.log('[支付] 订单已保存:', mchOrderNo);
+
+    // 步骤 2：调用 138Pay 接口
+    try {
+      const config = getPay138Config();
+
+      // 构建请求参数
+      const params: any = {
+        mchNo: config.mchNo,
+        appId: config.appId,
+        mchOrderNo: mchOrderNo,
+        wayCode: wayCode,
+        amount: amountInCents,
+        currency: 'CNY',
+        subject: productName,
+        body: `保展AI助手-${productName}`,
+        reqTime: reqTime,
+        version: '1.0',
+        signType: 'MD5',
+      };
+
+      // 生成签名
+      const sign = generate138PaySign(params, config.key);
+      params.sign = sign;
+
+      console.log('[支付] 138Pay 请求参数:', params);
+
+      // 发起请求到 138Pay
+      const response = await axios.post(config.orderApiUrl, params, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      console.log('[支付] 138Pay 响应:', response.data);
+
+      // 检查 138Pay 响应
+      if (response.data.code === 0 && response.data.data) {
+        // 138Pay 成功，更新订单的 transaction_id
+        const { data: updatedOrder } = await client
+          .from('orders')
+          .update({
+            transaction_id: response.data.data.payOrderId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', mchOrderNo)
+          .select()
+          .single();
+
+        console.log('[支付] 订单已更新 transaction_id:', response.data.data.payOrderId);
+      } else if (response.data.code !== 0) {
+        // 138Pay 失败，更新订单状态为 failed
+        await client
+          .from('orders')
+          .update({
+            status: 'failed',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', mchOrderNo);
+
+        console.log('[支付] 138Pay 失败，订单状态已更新为 failed');
+      }
+
+      // 返回支付信息给前端
+      res.json({
+        success: true,
+        data: {
+          orderId: mchOrderNo,
+          ...response.data,
+        },
+      });
+    } catch (apiError: any) {
+      console.error('[支付] 调用 138Pay 接口失败:', apiError);
+
+      // API 调用失败，更新订单状态为 failed
+      await client
+        .from('orders')
+        .update({
+          status: 'failed',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', mchOrderNo);
+
+      res.status(500).json({
+        success: false,
+        error: apiError.message || '调用支付接口失败',
         orderId: mchOrderNo,
-        ...response.data,
-      },
-    });
+      });
+    }
   } catch (error: any) {
     console.error('[支付] 创建订单失败:', error);
     res.status(500).json({

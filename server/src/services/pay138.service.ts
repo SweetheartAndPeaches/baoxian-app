@@ -1,13 +1,15 @@
 import crypto from 'crypto';
 import axios from 'axios';
 
-// 138Pay 配置
-const PAY138_CONFIG = {
+// 138Pay 配置（动态读取环境变量）
+export const getPay138Config = () => ({
   mchNo: process.env.PAY138_MCH_NO || '',
   appId: process.env.PAY138_APP_ID || '',
   key: process.env.PAY138_KEY || '',
   apiUrl: 'https://138pay.vip',
-};
+  orderApiUrl: 'https://138pay.vip/api/pay/unifiedOrder',
+  queryApiUrl: 'https://138pay.vip/api/pay/query',
+});
 
 // 生成 MD5 签名
 export function generate138PaySign(params: Record<string, any>, key: string): string {
@@ -72,11 +74,12 @@ export function getReqTime(): string {
  */
 export async function query138PayOrder(mchOrderNo: string) {
   try {
+    const config = getPay138Config();
     const reqTime = getReqTime();
 
     const params: any = {
-      mchNo: PAY138_CONFIG.mchNo,
-      appId: PAY138_CONFIG.appId,
+      mchNo: config.mchNo,
+      appId: config.appId,
       mchOrderNo: mchOrderNo,
       reqTime: reqTime,
       version: '1.0',
@@ -84,13 +87,13 @@ export async function query138PayOrder(mchOrderNo: string) {
     };
 
     // 生成签名
-    const sign = generate138PaySign(params, PAY138_CONFIG.key);
+    const sign = generate138PaySign(params, config.key);
     params.sign = sign;
 
     console.log('[138Pay] 查询订单请求:', params);
 
     const response = await axios.post(
-      `${PAY138_CONFIG.apiUrl}/api/pay/query`,
+      config.queryApiUrl,
       params,
       {
         headers: {
@@ -109,7 +112,7 @@ export async function query138PayOrder(mchOrderNo: string) {
 
     // 验证返回签名
     if (response.data.sign) {
-      const isValid = verify138PaySign(response.data, PAY138_CONFIG.key);
+      const isValid = verify138PaySign(response.data, config.key);
       if (!isValid) {
         console.error('[138Pay] 查询订单返回签名验证失败');
         throw new Error('返回签名验证失败');

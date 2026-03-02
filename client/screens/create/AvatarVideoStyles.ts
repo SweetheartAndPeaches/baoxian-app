@@ -174,5 +174,38 @@ export const createStyles = (theme: Theme) => {
     actionButtonIcon: {
       marginRight: Spacing.xs,
     },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: Spacing.xl,
+    },
+    errorModal: {
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.xl,
+      width: '100%',
+      maxWidth: 400,
+    },
+    errorModalTitle: {
+      marginBottom: Spacing.md,
+      fontSize: 18,
+      fontWeight: 'bold',
+    },
+    errorModalMessage: {
+      marginBottom: Spacing.xl,
+      lineHeight: 22,
+    },
+    errorModalButtons: {
+      flexDirection: 'row',
+      gap: Spacing.md,
+    },
+    errorModalButton: {
+      flex: 1,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.lg,
+      borderRadius: BorderRadius.md,
+      alignItems: 'center',
+    },
   });
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image, Platform, Dimensions } from 'react-native';
+import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image, Platform, Dimensions, Modal } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -64,6 +64,13 @@ export default function AvatarVideoScreen() {
 
   const [customAvatarImage, setCustomAvatarImage] = useState<string | null>(null);
   const [limits, setLimits] = useState<{ video: { used: number; limit: number } }>({ video: { used: 0, limit: 0 } });
+
+  // 错误提示 Modal 状态
+  const [errorModal, setErrorModal] = useState<{ visible: boolean; title: string; message: string }>({
+    visible: false,
+    title: '',
+    message: '',
+  });
 
   useEffect(() => {
     fetchLimits();
@@ -175,14 +182,12 @@ export default function AvatarVideoScreen() {
         const errorMessage = validation.error || '图片不符合要求，请选择尺寸在 300x300 到 4096x4096 之间的图片';
         console.log('[选择图片] 实际显示的错误消息:', errorMessage);
 
-        Alert.alert(
-          '⚠️ 图片不符合要求',
-          errorMessage,
-          [
-            { text: '我知道了', style: 'cancel' },
-            { text: '重新选择', onPress: () => handlePickImage() },
-          ]
-        );
+        // 使用 Modal 显示错误
+        setErrorModal({
+          visible: true,
+          title: '⚠️ 图片不符合要求',
+          message: errorMessage,
+        });
         return;
       }
 
@@ -646,6 +651,46 @@ export default function AvatarVideoScreen() {
           </ThemedView>
         )}
       </ScrollView>
+
+      {/* 错误提示 Modal */}
+      <Modal
+        visible={errorModal.visible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setErrorModal({ ...errorModal, visible: false })}
+      >
+        <View style={styles.modalOverlay}>
+          <ThemedView level="root" style={styles.errorModal}>
+            <ThemedText variant="h4" color={theme.textPrimary} style={styles.errorModalTitle}>
+              {errorModal.title}
+            </ThemedText>
+            <ThemedText variant="body" color={theme.textSecondary} style={styles.errorModalMessage}>
+              {errorModal.message}
+            </ThemedText>
+            <View style={styles.errorModalButtons}>
+              <TouchableOpacity
+                style={[styles.errorModalButton, { backgroundColor: theme.primary }]}
+                onPress={() => setErrorModal({ ...errorModal, visible: false })}
+              >
+                <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                  我知道了
+                </ThemedText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.errorModalButton, { backgroundColor: theme.backgroundTertiary }]}
+                onPress={() => {
+                  setErrorModal({ ...errorModal, visible: false });
+                  handlePickImage();
+                }}
+              >
+                <ThemedText variant="body" color={theme.textPrimary}>
+                  重新选择
+                </ThemedText>
+              </TouchableOpacity>
+            </View>
+          </ThemedView>
+        </View>
+      </Modal>
     </Screen>
   );
 }

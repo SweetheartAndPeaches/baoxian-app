@@ -114,6 +114,18 @@ export const createStyles = (theme: Theme) => {
       marginBottom: Spacing.xl,
       textAlign: 'center',
     },
+    qrCodeContainer: {
+      width: 250,
+      height: 250,
+      backgroundColor: '#FFFFFF',
+      padding: Spacing.md,
+      borderRadius: BorderRadius.lg,
+      marginBottom: Spacing.md,
+    },
+    qrCode: {
+      width: '100%',
+      height: '100%',
+    },
     modalButton: {
       width: '100%',
       paddingVertical: Spacing.lg,

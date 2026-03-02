@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import { getSupabaseClient } from '../storage/database/supabase-client';
-import { createAlipayOrder } from '../services/alipay.service';
-import { createWechatOrder } from '../services/wechat.service';
 import { notifyClients } from '../services/websocket.service';
 import { memoryCache } from '../services/cache.service';
 import { rateLimiter, RATE_LIMIT_CONFIGS } from '../services/rateLimit.service';
 import { duplicatePaymentGuard } from '../services/duplicatePayment.service';
+import { generateMchOrderNo } from '../services/pay138.service';
 
 const router = Router();
 
@@ -74,35 +73,10 @@ router.post('/', async (req, res) => {
     // 缓存待支付订单 ID（5 分钟过期）
     memoryCache.set(existingOrderKey, order.id, 5 * 60);
 
-    // 根据支付方式调用相应的支付接口
-    let paymentResult = null;
-
-    if (paymentMethod === 'alipay') {
-      const alipayResult = await createAlipayOrder({
-        orderId: order.id,
-        amount: order.amount,
-        subject: getSubscriptionName(subscriptionType) + '订阅',
-        body: 'AI保险展业助手-' + getSubscriptionName(subscriptionType),
-        userId: userId,
-      });
-      paymentResult = { type: 'alipay', payUrl: alipayResult.payUrl, orderStr: alipayResult.orderStr };
-    } else if (paymentMethod === 'wechat') {
-      const wechatResult = await createWechatOrder({
-        orderId: order.id,
-        amount: order.amount,
-        description: getSubscriptionName(subscriptionType) + '订阅',
-        userId: userId,
-      });
-      paymentResult = { type: 'wechat', codeUrl: wechatResult.codeUrl };
-    } else {
-      return res.status(400).json({ error: '不支持的支付方式' });
-    }
-
     // 返回剩余请求次数
     const response = {
       success: true,
       order,
-      payment: paymentResult,
       rateLimit: {
         remaining: limitResult.remaining,
         resetTime: limitResult.resetTime,
@@ -174,36 +148,14 @@ router.get('/:orderId', async (req, res) => {
     // 如果订单状态为 pending，生成支付链接
     let paymentResult = null;
     if (data.status === 'pending') {
-      if (data.payment_method === 'alipay') {
-        const alipayResult = await createAlipayOrder({
-          orderId: data.id,
-          amount: data.amount,
-          subject: getSubscriptionName(data.subscription_type) + '订阅',
-          body: 'AI保险展业助手-' + getSubscriptionName(data.subscription_type),
-          userId: data.user_id,
-        });
-        paymentResult = { type: 'alipay', payUrl: alipayResult.payUrl, orderStr: alipayResult.orderStr };
-      } else if (data.payment_method === 'wechat') {
-        const wechatResult = await createWechatOrder({
-          orderId: data.id,
-          amount: data.amount,
-          description: getSubscriptionName(data.subscription_type) + '订阅',
-          userId: data.user_id,
-        });
-        paymentResult = { type: 'wechat', codeUrl: wechatResult.codeUrl };
-      }
+      // 支付接口已移到 /api/v1/payment/create
     }
 
     // 缓存订单数据（10 秒过期）
-    const orderWithPayment = {
-      ...data,
-      paymentData: paymentResult,
-    };
-    memoryCache.set(cacheKey, orderWithPayment, 10);
+    memoryCache.set(cacheKey, data, 10);
 
     res.json({
       order: data,
-      payment: paymentResult,
       cached: false,
     });
   } catch (error: any) {

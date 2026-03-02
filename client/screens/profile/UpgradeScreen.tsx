@@ -73,7 +73,7 @@ export default function UpgradeScreen() {
     {
       id: 'enterprise',
       name: '企业版',
-      price: '¥999/月',
+      price: '¥100/月',
       yearlyPrice: '联系客服',
       features: [
         '无限次生成',
@@ -139,7 +139,7 @@ export default function UpgradeScreen() {
 
               <TouchableOpacity
                 style={[styles.upgradeButton, { backgroundColor: theme.primary }]}
-                onPress={() => handleUpgrade(plan.id, plan.id === 'personal' ? 20 : 999)}
+                onPress={() => handleUpgrade(plan.id, plan.id === 'personal' ? 20 : 100)}
                 disabled={loading === plan.id}
               >
                 {loading === plan.id ? (

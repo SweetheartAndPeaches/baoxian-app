@@ -116,15 +116,19 @@ export const createStyles = (theme: Theme) => {
     },
     qrCodeContainer: {
       width: 250,
-      height: 250,
-      backgroundColor: '#FFFFFF',
-      padding: Spacing.md,
-      borderRadius: BorderRadius.lg,
       marginBottom: Spacing.md,
     },
     qrCode: {
       width: '100%',
-      height: '100%',
+      height: 250,
+    },
+    payUrlContainer: {
+      width: '100%',
+      padding: Spacing.lg,
+      gap: Spacing.lg,
+    },
+    payUrlText: {
+      textAlign: 'center',
     },
     modalButton: {
       width: '100%',

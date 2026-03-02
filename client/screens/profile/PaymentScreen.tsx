@@ -139,24 +139,33 @@ export default function PaymentScreen() {
         setOrder({ id: data.data.orderId, subscription_type: subscriptionType, amount, status: 'pending' });
 
         // 处理支付方式
+        // 支付数据在 data.data.data 中
+        const paymentData = data.data.data;
+        const payUrl = paymentData?.payData || paymentData?.payUrl;
+        const codeUrl = paymentData?.codeUrl;
+
         if (Platform.OS === 'web') {
           // Web 端：根据返回的支付信息处理
-          if (data.data.payUrl) {
-            // 有支付链接，直接跳转
-            window.open(data.data.payUrl, '_blank');
-          } else if (data.data.codeUrl) {
-            // 有二维码，显示二维码
-            setQrCode(data.data.codeUrl);
-            setShowQrModal(true);
-          }
-          startPollingPaymentStatus(data.data.orderId);
-        } else {
-          // 移动端：显示二维码或提示
-          if (data.data.codeUrl) {
-            setQrCode(data.data.codeUrl);
+          if (payUrl) {
+            // 有支付链接，显示支付链接给用户
+            setQrCode(payUrl); // 临时使用 qrCode 存储 payUrl
             setShowQrModal(true);
             startPollingPaymentStatus(data.data.orderId);
-          } else if (data.data.payUrl) {
+          } else if (codeUrl) {
+            // 有二维码，显示二维码
+            setQrCode(codeUrl);
+            setShowQrModal(true);
+            startPollingPaymentStatus(data.data.orderId);
+          } else {
+            startPollingPaymentStatus(data.data.orderId);
+          }
+        } else {
+          // 移动端：显示二维码或提示
+          if (codeUrl) {
+            setQrCode(codeUrl);
+            setShowQrModal(true);
+            startPollingPaymentStatus(data.data.orderId);
+          } else if (payUrl) {
             // 提示用户在浏览器中打开
             Alert.alert(
               '提示',
@@ -166,12 +175,14 @@ export default function PaymentScreen() {
                 {
                   text: '打开',
                   onPress: () => {
-                    Linking.openURL(data.data.payUrl);
+                    Linking.openURL(payUrl);
                     startPollingPaymentStatus(data.data.orderId);
                   },
                 },
               ]
             );
+          } else {
+            startPollingPaymentStatus(data.data.orderId);
           }
         }
       } else {
@@ -344,7 +355,7 @@ export default function PaymentScreen() {
         </View>
       </ScrollView>
 
-      {/* 二维码弹窗 */}
+      {/* 支付弹窗 */}
       <Modal visible={showQrModal} transparent animationType="fade">
         <TouchableOpacity
           activeOpacity={1}
@@ -353,18 +364,41 @@ export default function PaymentScreen() {
         >
           <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
             <ThemedText variant="h4" color={theme.textPrimary} style={styles.modalTitle}>
-              扫码支付
+              支付方式
             </ThemedText>
+
             {qrCode && (
               <View style={styles.qrCodeContainer}>
-                <Image source={{ uri: qrCode }} style={styles.qrCode} />
+                {qrCode.startsWith('http') ? (
+                  // 显示支付链接
+                  <View style={styles.payUrlContainer}>
+                    <ThemedText variant="body" color={theme.textSecondary} style={styles.payUrlText}>
+                      请点击下方按钮前往支付页面
+                    </ThemedText>
+                    <TouchableOpacity
+                      style={[styles.modalButton, { backgroundColor: theme.primary }]}
+                      onPress={() => {
+                        if (Platform.OS === 'web') {
+                          window.open(qrCode, '_blank');
+                        } else {
+                          Linking.openURL(qrCode);
+                        }
+                      }}
+                    >
+                      <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                        前往支付
+                      </ThemedText>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  // 显示二维码
+                  <Image source={{ uri: qrCode }} style={styles.qrCode} />
+                )}
               </View>
             )}
-            <ThemedText variant="caption" color={theme.textSecondary} style={styles.modalText}>
-              请使用相应应用扫码支付
-            </ThemedText>
+
             <TouchableOpacity
-              style={[styles.modalButton, { backgroundColor: theme.primary }]}
+              style={[styles.modalButton, { backgroundColor: theme.textMuted }]}
               onPress={() => setShowQrModal(false)}
             >
               <ThemedText variant="body" color={theme.buttonPrimaryText}>

@@ -114,6 +114,25 @@ export const createStyles = (theme: Theme) => {
       marginBottom: Spacing.xl,
       textAlign: 'center',
     },
+    loadingContainer: {
+      marginBottom: Spacing.lg,
+    },
+    loadingSpinner: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      borderWidth: 4,
+      borderBottomColor: 'transparent',
+      // 旋转动画
+      transform: [{ rotate: '0deg' }],
+    },
+    countdownContainer: {
+      width: '100%',
+      padding: Spacing.lg,
+      borderRadius: BorderRadius.lg,
+      alignItems: 'center',
+      marginBottom: Spacing.lg,
+    },
     qrCodeContainer: {
       width: 250,
       marginBottom: Spacing.md,

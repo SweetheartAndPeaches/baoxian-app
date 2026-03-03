@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, ScrollView, TouchableOpacity, Modal, Image, Alert, Platform, Linking } from 'react-native';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { View, ScrollView, TouchableOpacity, Modal, Image, Alert, Platform, Linking, Animated, Easing } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
@@ -42,9 +42,33 @@ export default function PaymentScreen() {
   const [paymentData, setPaymentData] = useState<any>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [showWaitingModal, setShowWaitingModal] = useState(false);
+  const [payUrl, setPayUrl] = useState<string | null>(null);
 
   const amount = parseFloat(params.amount || '99');
   const subscriptionType = params.subscriptionType || 'personal';
+
+  // 旋转动画
+  const spinValue = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const spinAnimation = Animated.loop(
+      Animated.timing(spinValue, {
+        toValue: 1,
+        duration: 1000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+    spinAnimation.start();
+
+    return () => spinAnimation.stop();
+  }, [spinValue]);
+
+  const spin = spinValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
 
   const getSubscriptionName = (type: string) => {
     switch (type) {
@@ -78,6 +102,8 @@ export default function PaymentScreen() {
         if (prev <= 1) {
           clearInterval(timer);
           if (pollingInterval) clearInterval(pollingInterval);
+          setShowWaitingModal(false);
+          setShowQrModal(false);
           Alert.alert('提示', '支付超时，订单已取消');
           router.back();
           return 0;
@@ -137,15 +163,17 @@ export default function PaymentScreen() {
             setShowQrModal(true);
             startPollingPaymentStatus(data.orderId);
           } else if (payUrl) {
+            setPayUrl(payUrl);
             Alert.alert(
-              '提示',
-              '请在浏览器中打开支付页面完成支付',
+              '前往支付',
+              '即将打开支付宝支付页面\n\n支付完成后请关闭支付页面\n系统会自动检测支付状态',
               [
                 { text: '取消', style: 'cancel' },
                 {
-                  text: '打开',
+                  text: '前往支付',
                   onPress: () => {
                     Linking.openURL(payUrl);
+                    setShowWaitingModal(true);
                     startPollingPaymentStatus(data.orderId);
                   },
                 },
@@ -265,10 +293,12 @@ export default function PaymentScreen() {
           if (data.data.status === 'paid') {
             clearInterval(interval);
             setShowQrModal(false);
+            setShowWaitingModal(false);
             setShowSuccessModal(true);
           } else if (data.data.status === 'cancelled' || data.data.status === 'failed') {
             clearInterval(interval);
             setShowQrModal(false);
+            setShowWaitingModal(false);
             Alert.alert('提示', data.data.status === 'cancelled' ? '订单已取消' : '支付失败');
             router.back();
           }
@@ -283,6 +313,8 @@ export default function PaymentScreen() {
 
   const handleCancel = () => {
     if (pollingInterval) clearInterval(pollingInterval);
+    setShowWaitingModal(false);
+    setShowQrModal(false);
     router.back();
   };
 
@@ -461,6 +493,70 @@ export default function PaymentScreen() {
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
+      </Modal>
+
+      {/* 等待支付弹窗 */}
+      <Modal visible={showWaitingModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+            {/* 旋转的加载图标 */}
+            <View style={styles.loadingContainer}>
+              <Animated.View style={[
+                styles.loadingSpinner,
+                { borderColor: theme.primary, transform: [{ rotate: spin }] }
+              ]} />
+            </View>
+
+            <ThemedText variant="h3" color={theme.textPrimary} style={styles.modalTitle}>
+              等待支付...
+            </ThemedText>
+
+            <ThemedText variant="body" color={theme.textSecondary} style={styles.modalText}>
+              请在支付页面完成支付
+            </ThemedText>
+
+            <ThemedText variant="body" color={theme.textSecondary} style={styles.modalText}>
+              系统会自动检测支付状态，无需刷新页面
+            </ThemedText>
+
+            {/* 倒计时 */}
+            <View style={[styles.countdownContainer, { backgroundColor: theme.backgroundTertiary }]}>
+              <ThemedText variant="caption" color={theme.textMuted}>
+                剩余时间
+              </ThemedText>
+              <ThemedText variant="h3" color={theme.primary}>
+                {formatTime(countdown)}
+              </ThemedText>
+            </View>
+
+            {/* 重新打开支付页面的按钮 */}
+            {payUrl && (
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: theme.backgroundTertiary }]}
+                onPress={() => {
+                  if (Platform.OS === 'web') {
+                    window.open(payUrl, '_blank');
+                  } else {
+                    Linking.openURL(payUrl);
+                  }
+                }}
+              >
+                <ThemedText variant="body" color={theme.textPrimary}>
+                  重新打开支付页面
+                </ThemedText>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={[styles.modalButton, { backgroundColor: theme.textMuted }]}
+              onPress={handleCancel}
+            >
+              <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                取消订单
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
 
       {/* 支付成功弹窗 */}

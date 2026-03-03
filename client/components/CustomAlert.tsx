@@ -30,11 +30,19 @@ export default function CustomAlert({
 }: CustomAlertProps) {
   const { theme, isDark } = useTheme();
 
+  console.log('[CustomAlert] Render:', { visible, title, message, buttonsCount: buttons?.length || 0 });
+
   const defaultButtons = [
     { text: '确定', style: 'default' as const, onPress: onClose },
   ];
 
   const alertButtons = buttons || defaultButtons;
+
+  if (!visible) {
+    return null;
+  }
+
+  console.log('[CustomAlert] Rendering modal with:', { title, message });
 
   return (
     <Modal
@@ -57,8 +65,10 @@ export default function CustomAlert({
                   styles.button,
                   button.style === 'destructive' && { backgroundColor: theme.error },
                   button.style === 'cancel' && { backgroundColor: theme.backgroundTertiary },
+                  button.style === 'default' && { backgroundColor: theme.primary },
                 ]}
                 onPress={() => {
+                  console.log('[CustomAlert] Button pressed:', button.text);
                   if (button.onPress) {
                     button.onPress();
                   } else if (onClose) {
@@ -75,7 +85,7 @@ export default function CustomAlert({
                           ? '#fff'
                           : button.style === 'cancel'
                           ? theme.textPrimary
-                          : theme.primary,
+                          : '#fff',
                     },
                   ]}
                 >
@@ -92,11 +102,16 @@ export default function CustomAlert({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    zIndex: 9999,
   },
   container: {
     borderRadius: 12,
@@ -108,6 +123,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 5,
+    zIndex: 10000,
   },
   title: {
     fontSize: 18,

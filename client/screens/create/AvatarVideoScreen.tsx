@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { Video, ResizeMode } from 'expo-av';
+import CustomAlert from '@/components/CustomAlert';
 import { createStyles } from './AvatarVideoStyles';
 import { Spacing } from '@/constants/theme';
 import { createFormDataFile } from '@/utils';
@@ -64,6 +65,8 @@ export default function AvatarVideoScreen() {
 
   const [customAvatarImage, setCustomAvatarImage] = useState<string | null>(null);
   const [limits, setLimits] = useState<{ video: { used: number; limit: number } }>({ video: { used: 0, limit: 0 } });
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertConfig, setAlertConfig] = useState<{ title: string; message: string; buttons?: any[] }>({ title: '', message: '' });
 
   // 错误提示 Modal 状态
   const [errorModal, setErrorModal] = useState<{ visible: boolean; title: string; message: string }>({
@@ -86,6 +89,14 @@ export default function AvatarVideoScreen() {
     } catch (error) {
       console.error('Failed to fetch limits:', error);
     }
+  };
+
+  const showAlert = (title: string, message: string, buttons?: any[]) => {
+    console.log('[showAlert] 调用 showAlert:', { title, message, buttons });
+    setAlertConfig({ title, message, buttons });
+    console.log('[showAlert] 设置 alertConfig 完成');
+    setAlertVisible(true);
+    console.log('[showAlert] 设置 alertVisible 为 true');
   };
 
   // 检查图片是否符合要求
@@ -153,7 +164,7 @@ export default function AvatarVideoScreen() {
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('提示', '需要相册权限才能选择图片');
+      showAlert('提示', '需要相册权限才能选择图片');
       return;
     }
 
@@ -193,7 +204,7 @@ export default function AvatarVideoScreen() {
 
       console.log('[选择图片] ✅ 验证成功，设置图片');
       setCustomAvatarImage(imageUri);
-      Alert.alert('✅ 成功', '图片上传成功，符合要求');
+      showAlert('✅ 成功', '图片上传成功，符合要求');
     }
   };
 
@@ -207,7 +218,7 @@ export default function AvatarVideoScreen() {
 
     if (!dialogue.trim()) {
       console.log('验证失败：台词为空');
-      Alert.alert('提示', '请输入数字人台词');
+      showAlert('提示', '请输入数字人台词');
       return;
     }
 
@@ -215,14 +226,17 @@ export default function AvatarVideoScreen() {
     console.log('检查生成次数限制:', limits.video);
     if (limits.video.limit === 0) {
       console.log('验证失败：未订阅');
-      Alert.alert(
+      showAlert(
         '请先订阅',
         '您当前未订阅任何套餐，无法使用生成功能。\n\n请升级套餐后继续使用。',
         [
           { text: '取消', style: 'cancel' },
           {
             text: '升级套餐',
-            onPress: () => router.push('/profile/upgrade'),
+            onPress: () => {
+              setAlertVisible(false);
+              router.push('/profile/upgrade');
+            },
           },
         ]
       );
@@ -231,19 +245,22 @@ export default function AvatarVideoScreen() {
 
     if (limits.video.limit !== 999999 && limits.video.used >= limits.video.limit) {
       console.log('[限制检查] 次数用完，显示升级提示');
-      console.log('[限制检查] 准备调用 Alert.alert...');
-      Alert.alert(
+      console.log('[限制检查] 准备调用 showAlert...');
+      showAlert(
         '生成次数已达上限',
         `您本月已使用 ${limits.video.used}/${limits.video.limit} 次数字人视频生成额度。\n\n升级套餐即可解锁更多生成次数。`,
         [
           { text: '取消', style: 'cancel' },
           {
             text: '升级套餐',
-            onPress: () => router.push('/profile/upgrade'),
+            onPress: () => {
+              setAlertVisible(false);
+              router.push('/profile/upgrade');
+            },
           },
         ]
       );
-      console.log('[限制检查] Alert.alert 已调用');
+      console.log('[限制检查] showAlert 已调用');
       return;
     }
 
@@ -301,7 +318,7 @@ export default function AvatarVideoScreen() {
           // 如果无法解析JSON，使用默认错误信息
         }
         console.log('[生成请求] 显示错误提示:', errorMessage);
-        Alert.alert('错误', errorMessage);
+        showAlert('错误', errorMessage);
         setLoading(false);
         return;
       }
@@ -313,17 +330,17 @@ export default function AvatarVideoScreen() {
         console.log('设置videoUrl:', data.videoUrl); // 添加日志
         setVideoUrl(data.videoUrl);
         fetchLimits();
-        Alert.alert('成功', '数字人视频生成完成');
+        showAlert('成功', '数字人视频生成完成');
       } else {
         console.error('API返回失败:', data.error); // 添加日志
-        Alert.alert('错误', data.error || '生成失败');
+        showAlert('错误', data.error || '生成失败');
       }
     } catch (error: any) {
       console.log('[生成请求] 网络错误:', error);
       console.error('生成视频时出错:', error);
       console.error('错误堆栈:', error.stack);
       console.error('错误信息:', error.message);
-      Alert.alert('错误', error.message || '网络请求失败');
+      showAlert('错误', error.message || '网络请求失败');
     } finally {
       console.log('设置loading为false');
       setLoading(false);
@@ -332,7 +349,7 @@ export default function AvatarVideoScreen() {
 
   const handleDownload = async () => {
     if (!videoUrl) {
-      Alert.alert('提示', '没有可保存的视频');
+      showAlert('提示', '没有可保存的视频');
       return;
     }
 
@@ -342,10 +359,10 @@ export default function AvatarVideoScreen() {
       if (Platform.OS === 'web') {
         // Web端：直接在新标签页打开
         window.open(videoUrl, '_blank');
-        Alert.alert('提示', '视频将在新标签页打开，请右键选择"另存为"进行保存');
+        showAlert('提示', '视频将在新标签页打开，请右键选择"另存为"进行保存');
       } else {
         // 移动端：下载到本地然后分享
-        Alert.alert('下载中', '正在下载视频，请稍候...', [], { cancelable: true });
+        showAlert('下载中', '正在下载视频，请稍候...');
 
         // 生成文件名
         const timestamp = Date.now();
@@ -374,10 +391,10 @@ export default function AvatarVideoScreen() {
               dialogTitle: '保存视频',
             });
           } else {
-            Alert.alert('提示', '您的设备不支持保存功能');
+            showAlert('提示', '您的设备不支持保存功能');
           }
         } else {
-          Alert.alert('错误', '下载失败');
+          showAlert('错误', '下载失败');
         }
       }
     } catch (error: any) {
@@ -713,6 +730,14 @@ export default function AvatarVideoScreen() {
           </ThemedView>
         </View>
       </Modal>
+
+      <CustomAlert
+        visible={alertVisible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onClose={() => setAlertVisible(false)}
+      />
     </Screen>
   );
 }

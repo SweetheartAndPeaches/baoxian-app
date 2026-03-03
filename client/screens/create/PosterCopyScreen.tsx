@@ -54,8 +54,11 @@ export default function PosterCopyScreen() {
   };
 
   const showAlert = (title: string, message: string, buttons?: any[]) => {
+    console.log('[showAlert] 调用 showAlert:', { title, message, buttons });
     setAlertConfig({ title, message, buttons });
+    console.log('[showAlert] 设置 alertConfig 完成');
     setAlertVisible(true);
+    console.log('[showAlert] 设置 alertVisible 为 true');
   };
 
   const handleGenerate = async () => {

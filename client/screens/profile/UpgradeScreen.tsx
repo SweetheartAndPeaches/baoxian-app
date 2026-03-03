@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -15,6 +15,27 @@ export default function UpgradeScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
   const [loading, setLoading] = useState<string | null>(null);
+  const [subscriptionType, setSubscriptionType] = useState<'free' | 'personal' | 'enterprise'>('free');
+  const [loadingUser, setLoadingUser] = useState(true);
+
+  // 获取用户订阅状态
+  useEffect(() => {
+    fetchUserSubscription();
+  }, []);
+
+  const fetchUserSubscription = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/users/demo-user-123/limits`);
+      const data = await response.json();
+      if (data.subscriptionType) {
+        setSubscriptionType(data.subscriptionType);
+      }
+    } catch (error) {
+      console.error('获取用户订阅状态失败:', error);
+    } finally {
+      setLoadingUser(false);
+    }
+  };
 
   const handleUpgrade = async (planId: string, amount: number) => {
     if (loading) return;
@@ -81,6 +102,9 @@ export default function UpgradeScreen() {
         '无水印输出',
       ],
       popular: true,
+      // 禁用逻辑：如果用户已经是个人版或企业版，禁用个人版升级
+      disabled: subscriptionType === 'personal' || subscriptionType === 'enterprise',
+      disabledReason: subscriptionType === 'personal' ? '您已是个人版用户' : subscriptionType === 'enterprise' ? '您已是企业版用户' : undefined,
     },
     {
       id: 'enterprise',
@@ -96,6 +120,9 @@ export default function UpgradeScreen() {
         '专属客服支持',
       ],
       popular: false,
+      // 禁用逻辑：如果用户已经是企业版，禁用企业版升级
+      disabled: subscriptionType === 'enterprise',
+      disabledReason: subscriptionType === 'enterprise' ? '您已是企业版用户' : undefined,
     },
   ];
 
@@ -107,7 +134,7 @@ export default function UpgradeScreen() {
             升级套餐
           </ThemedText>
           <ThemedText variant="body" color={theme.textSecondary}>
-            选择适合您的套餐，解锁更多功能
+            {loadingUser ? '加载中...' : `当前：${subscriptionType === 'free' ? '免费版' : subscriptionType === 'personal' ? '个人版' : '企业版'}`}
           </ThemedText>
         </ThemedView>
 
@@ -116,7 +143,11 @@ export default function UpgradeScreen() {
             <ThemedView
               key={plan.id}
               level="default"
-              style={[styles.planCard, plan.popular && styles.popularCard]}
+              style={[
+                styles.planCard,
+                plan.popular && styles.popularCard,
+                plan.disabled && styles.disabledCard,
+              ]}
             >
               {plan.popular && (
                 <View style={[styles.popularBadge, { backgroundColor: theme.primary }]}>
@@ -150,15 +181,20 @@ export default function UpgradeScreen() {
               </View>
 
               <TouchableOpacity
-                style={[styles.upgradeButton, { backgroundColor: theme.primary }]}
+                style={[
+                  styles.upgradeButton,
+                  {
+                    backgroundColor: plan.disabled ? theme.textMuted : theme.primary,
+                  },
+                ]}
                 onPress={() => handleUpgrade(plan.id, plan.id === 'personal' ? 20 : 100)}
-                disabled={loading === plan.id}
+                disabled={loading === plan.id || plan.disabled}
               >
                 {loading === plan.id ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <ThemedText variant="body" color={theme.buttonPrimaryText}>
-                    立即升级
+                    {plan.disabled ? (plan.disabledReason || '已订阅') : '立即升级'}
                   </ThemedText>
                 )}
               </TouchableOpacity>

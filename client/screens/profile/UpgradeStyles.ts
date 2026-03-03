@@ -25,6 +25,9 @@ export const createStyles = (theme: Theme) => {
       borderWidth: 2,
       borderColor: theme.primary,
     },
+    disabledCard: {
+      opacity: 0.6,
+    },
     popularBadge: {
       position: 'absolute',
       top: -1,

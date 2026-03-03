@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { View, ScrollView, TouchableOpacity, Modal, Image, Alert, Platform, Linking, Animated, Easing } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -85,7 +85,7 @@ export default function PaymentScreen() {
     fetchPaymentMethods();
   }, []);
 
-  const fetchPaymentMethods = async () => {
+  const fetchPaymentMethods = useCallback(async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/payment/methods`);
       const data = await response.json();
@@ -95,7 +95,7 @@ export default function PaymentScreen() {
     } catch (error) {
       console.error('获取支付方式失败:', error);
     }
-  };
+  }, [API_BASE_URL]);
 
   useEffect(() => {
     // 倒计时
@@ -126,7 +126,52 @@ export default function PaymentScreen() {
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const handlePay = async () => {
+  // 开始轮询支付状态
+  const startPollingPaymentStatus = useCallback((orderId: string) => {
+    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+
+    const interval = setInterval(async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/payment/order/${orderId}`);
+        const data = await response.json();
+
+        if (data.success && data.data) {
+          setOrder(data.data);
+
+          if (data.data.status === 'paid') {
+            clearInterval(interval);
+            setShowQrModal(false);
+            setShowWaitingModal(false);
+            setShowSuccessModal(true);
+          } else if (data.data.status === 'cancelled' || data.data.status === 'failed') {
+            clearInterval(interval);
+            setShowQrModal(false);
+            setShowWaitingModal(false);
+            Alert.alert('提示', data.data.status === 'cancelled' ? '订单已取消' : '支付失败');
+            router.back();
+          }
+        }
+      } catch (error) {
+        console.error('查询订单状态失败:', error);
+      }
+    }, 2000); // 每 2 秒查询一次
+
+    pollingIntervalRef.current = interval;
+  }, [API_BASE_URL, setOrder, setShowQrModal, setShowWaitingModal, setShowSuccessModal, router]);
+
+  const handleCancel = useCallback(() => {
+    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+    setShowWaitingModal(false);
+    setShowQrModal(false);
+    router.back();
+  }, [router]);
+
+  const handleSuccessConfirm = useCallback(() => {
+    setShowSuccessModal(false);
+    router.replace('/profile');
+  }, [router]);
+
+  const handlePay = useCallback(async () => {
     setLoading(true);
     try {
       // 检查是否已经从升级页面传递了支付数据
@@ -278,52 +323,21 @@ export default function PaymentScreen() {
     } finally {
       setLoading(false);
     }
-  };
-
-  // 开始轮询支付状态
-  const startPollingPaymentStatus = (orderId: string) => {
-    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-
-    const interval = setInterval(async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/payment/order/${orderId}`);
-        const data = await response.json();
-
-        if (data.success && data.data) {
-          setOrder(data.data);
-
-          if (data.data.status === 'paid') {
-            clearInterval(interval);
-            setShowQrModal(false);
-            setShowWaitingModal(false);
-            setShowSuccessModal(true);
-          } else if (data.data.status === 'cancelled' || data.data.status === 'failed') {
-            clearInterval(interval);
-            setShowQrModal(false);
-            setShowWaitingModal(false);
-            Alert.alert('提示', data.data.status === 'cancelled' ? '订单已取消' : '支付失败');
-            router.back();
-          }
-        }
-      } catch (error) {
-        console.error('查询订单状态失败:', error);
-      }
-    }, 2000); // 每 2 秒查询一次
-
-    pollingIntervalRef.current = interval;
-  };
-
-  const handleCancel = () => {
-    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-    setShowWaitingModal(false);
-    setShowQrModal(false);
-    router.back();
-  };
-
-  const handleSuccessConfirm = () => {
-    setShowSuccessModal(false);
-    router.replace('/profile');
-  };
+  }, [
+    params.paymentData,
+    subscriptionType,
+    amount,
+    setPaymentData,
+    setOrder,
+    setShowQrModal,
+    setShowWaitingModal,
+    setPayUrl,
+    setQrCode,
+    setLoading,
+    startPollingPaymentStatus,
+    API_BASE_URL,
+    Platform,
+  ]);
 
   return (
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>

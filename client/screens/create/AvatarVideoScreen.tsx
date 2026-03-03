@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, ScrollView, TextInput, TouchableOpacity, Alert, Image, Platform, Dimensions, Modal } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -79,7 +79,7 @@ export default function AvatarVideoScreen() {
     fetchLimits();
   }, []);
 
-  const fetchLimits = async () => {
+  const fetchLimits = useCallback(async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/users/demo-user-123/limits`);
       const data = await response.json();
@@ -89,18 +89,18 @@ export default function AvatarVideoScreen() {
     } catch (error) {
       console.error('Failed to fetch limits:', error);
     }
-  };
+  }, [API_BASE_URL]);
 
-  const showAlert = (title: string, message: string, buttons?: any[]) => {
+  const showAlert = useCallback((title: string, message: string, buttons?: any[]) => {
     console.log('[showAlert] 调用 showAlert:', { title, message, buttons });
     setAlertConfig({ title, message, buttons });
     console.log('[showAlert] 设置 alertConfig 完成');
     setAlertVisible(true);
     console.log('[showAlert] 设置 alertVisible 为 true');
-  };
+  }, []);
 
   // 检查图片是否符合要求
-  const validateImageFile = async (uri: string, asset?: any): Promise<{ valid: boolean; error?: string; dimensions?: { width: number; height: number } }> => {
+  const validateImageFile = useCallback(async (uri: string, asset?: any): Promise<{ valid: boolean; error?: string; dimensions?: { width: number; height: number } }> => {
     try {
       let dimensions: { width: number; height: number };
 
@@ -157,9 +157,9 @@ export default function AvatarVideoScreen() {
         error: `无法读取图片信息: ${error instanceof Error ? error.message : '未知错误'}。请确认图片格式正确，支持 JPG、PNG、WEBP 格式。`
       };
     }
-  };
+  }, []);
 
-  const handlePickImage = async () => {
+  const handlePickImage = useCallback(async () => {
     console.log('[选择图片] 📱 开始选择图片...');
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -206,9 +206,9 @@ export default function AvatarVideoScreen() {
       setCustomAvatarImage(imageUri);
       showAlert('✅ 成功', '图片上传成功，符合要求');
     }
-  };
+  }, [showAlert, setErrorModal, setCustomAvatarImage]);
 
-  const handleGenerate = async () => {
+  const handleGenerate = useCallback(async () => {
     console.log('handleGenerate被调用，当前状态:', {
       dialogue,
       limits,
@@ -345,9 +345,9 @@ export default function AvatarVideoScreen() {
       console.log('设置loading为false');
       setLoading(false);
     }
-  };
+  }, [showAlert, setErrorModal, setVideoUrl, setDialogue, setAvatarDescription, setAvatarStyle, setScene, setCustomAvatarImage, setLoading, fetchLimits, router, limits.video]);
 
-  const handleDownload = async () => {
+  const handleDownload = useCallback(async () => {
     if (!videoUrl) {
       showAlert('提示', '没有可保存的视频');
       return;
@@ -401,12 +401,12 @@ export default function AvatarVideoScreen() {
       console.error('下载视频出错:', error);
       Alert.alert('错误', `下载失败: ${error.message || '未知错误'}`);
     }
-  };
+  }, [showAlert, videoUrl]);
 
-  const getAvatarStyleName = (styleId: string) => {
+  const getAvatarStyleName = useCallback((styleId: string) => {
     const style = AVATAR_STYLES.find(s => s.id === styleId);
     return style?.name || styleId;
-  };
+  }, []);
 
   return (
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>

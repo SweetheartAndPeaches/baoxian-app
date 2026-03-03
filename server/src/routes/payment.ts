@@ -71,7 +71,7 @@ router.post('/create', async (req, res) => {
         status: 'pending',
         payment_method: wayCode,
         product_type: productType,
-        subscription_type: productType === 'individual' ? 'individual' : 'enterprise',
+        subscription_type: productType === 'personal' ? 'personal' : 'enterprise',
         created_at: new Date().toISOString(),
       })
       .select()

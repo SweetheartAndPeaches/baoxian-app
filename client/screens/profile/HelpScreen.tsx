@@ -1,31 +1,61 @@
-import React, { useMemo } from 'react';
-import { View, ScrollView, TouchableOpacity, Alert, TextInput } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, ScrollView, TouchableOpacity, Alert, TextInput, ActivityIndicator } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { FontAwesome6 } from '@expo/vector-icons';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { createStyles } from './HelpStyles';
 
 export default function HelpScreen() {
   const { theme, isDark } = useTheme();
+  const router = useSafeRouter();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [feedbackText, setFeedbackText] = React.useState('');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || '';
 
   const handleContactSupport = () => {
     Alert.alert('联系客服', '客服电话：400-888-8888\n客服微信：ai-insurance\n\n工作时间：周一至周五 9:00-18:00');
   };
 
-  const handleSubmitFeedback = () => {
+  const handleSubmitFeedback = async () => {
     if (!feedbackText.trim()) {
       Alert.alert('提示', '请输入反馈内容');
       return;
     }
 
-    // TODO: 调用后端API提交反馈
-    Alert.alert('提交成功', '感谢您的反馈，我们会尽快处理！');
-    setFeedbackText('');
+    setSubmitting(true);
+
+    try {
+      /**
+       * 服务端文件：server/src/routes/feedback.ts
+       * 接口：POST /api/v1/feedback
+       * Body 参数：content: string
+       */
+      const response = await fetch(`${API_BASE_URL}/api/v1/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: feedbackText.trim() }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        Alert.alert('提交成功', '感谢您的反馈，我们会尽快处理！');
+        setFeedbackText('');
+      } else {
+        Alert.alert('提交失败', data.message || '请稍后重试');
+      }
+    } catch (error) {
+      console.error('Failed to submit feedback:', error);
+      Alert.alert('提交失败', '网络错误，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const faqItems = [
@@ -106,14 +136,20 @@ export default function HelpScreen() {
               multiline
               numberOfLines={6}
               textAlignVertical="top"
+              editable={!submitting}
             />
             <TouchableOpacity
-              style={[styles.submitButton, { backgroundColor: theme.primary }]}
+              style={[styles.submitButton, { backgroundColor: theme.primary, opacity: submitting ? 0.6 : 1 }]}
               onPress={handleSubmitFeedback}
+              disabled={submitting}
             >
-              <ThemedText variant="body" color={theme.buttonPrimaryText}>
-                提交反馈
-              </ThemedText>
+              {submitting ? (
+                <ActivityIndicator color={theme.buttonPrimaryText} size="small" />
+              ) : (
+                <ThemedText variant="body" color={theme.buttonPrimaryText}>
+                  提交反馈
+                </ThemedText>
+              )}
             </TouchableOpacity>
           </View>
         </ThemedView>
@@ -149,9 +185,7 @@ export default function HelpScreen() {
 
           <TouchableOpacity
             style={[styles.guideButton, { backgroundColor: theme.backgroundTertiary }]}
-            onPress={() => {
-              Alert.alert('使用指南', '详细的使用指南正在制作中，敬请期待！');
-            }}
+            onPress={() => router.push('/profile/guide')}
           >
             <FontAwesome6 name="file-lines" size={20} color={theme.textPrimary} />
             <ThemedText variant="body" color={theme.textPrimary} style={styles.guideText}>

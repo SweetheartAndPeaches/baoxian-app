@@ -6,35 +6,68 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { createStyles } from './SettingsStyles';
+import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
 
 export default function SettingsScreen() {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, toggleTheme } = useTheme();
+  const router = useSafeRouter();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [notifications, setNotifications] = React.useState(true);
-  const [darkMode, setDarkMode] = React.useState(false);
+  const darkMode = isDark;
 
-  const handleClearCache = () => {
+  const handleClearCache = async () => {
     Alert.alert('清除缓存', '确定要清除所有缓存数据吗？', [
       { text: '取消', style: 'cancel' },
       {
         text: '确定',
-        onPress: () => {
-          // TODO: 实现清除缓存逻辑
-          Alert.alert('成功', '缓存已清除');
+        onPress: async () => {
+          try {
+            // 清除文件系统缓存
+            const cacheDirectory = (FileSystem as any).cacheDirectory;
+            if (cacheDirectory) {
+              await (FileSystem as any).deleteAsync(cacheDirectory, { idempotent: true });
+            }
+
+            // 清除图片缓存
+            await (FileSystem as any).clearCacheAsync();
+
+            Alert.alert('成功', '缓存已清除');
+          } catch (error) {
+            console.error('Failed to clear cache:', error);
+            Alert.alert('错误', '清除缓存失败，请重试');
+          }
         },
       },
     ]);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     Alert.alert('退出登录', '确定要退出登录吗？', [
       { text: '取消', style: 'cancel' },
       {
         text: '确定',
-        onPress: () => {
-          // TODO: 实现退出登录逻辑
-          Alert.alert('已退出');
+        onPress: async () => {
+          try {
+            // 清除所有本地存储
+            await AsyncStorage.clear();
+
+            // 清除文件系统缓存
+            const cacheDirectory = (FileSystem as any).cacheDirectory;
+            if (cacheDirectory) {
+              await (FileSystem as any).deleteAsync(cacheDirectory, { idempotent: true });
+            }
+
+            Alert.alert('已退出', '您已成功退出登录');
+
+            // 跳转到首页
+            router.navigate('/');
+          } catch (error) {
+            console.error('Failed to logout:', error);
+            Alert.alert('错误', '退出登录失败，请重试');
+          }
         },
       },
     ]);
@@ -90,7 +123,7 @@ export default function SettingsScreen() {
           label: '深色模式',
           type: 'switch',
           value: darkMode,
-          onValueChange: setDarkMode,
+          onValueChange: toggleTheme,
         },
       ],
     },

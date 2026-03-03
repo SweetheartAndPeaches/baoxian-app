@@ -11,6 +11,7 @@ import ordersRouter from "./routes/orders";
 import templatesRouter from "./routes/templates";
 import favoritesRouter from "./routes/favorites";
 import paymentRouter from "./routes/payment";
+import feedbackRouter from "./routes/feedback";
 import { initializeWebSocketServer } from "./services/websocket.service";
 import { startOrderTimeoutChecker } from "./services/orderTimeout.service";
 import { startOrderQueryService } from "./services/orderQuery.service";
@@ -42,6 +43,7 @@ app.use('/api/v1/orders', ordersRouter);
 app.use('/api/v1/templates', templatesRouter);
 app.use('/api/v1/favorites', favoritesRouter);
 app.use('/api/v1/payment', paymentRouter);
+app.use('/api/v1/feedback', feedbackRouter);
 
 // Error handling
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

@@ -38,12 +38,14 @@ export default function PaymentScreen() {
   const [countdown, setCountdown] = useState(900); // 15分钟倒计时
   const [order, setOrder] = useState<Order | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
   const [paymentData, setPaymentData] = useState<any>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showWaitingModal, setShowWaitingModal] = useState(false);
   const [payUrl, setPayUrl] = useState<string | null>(null);
+  
+  // 使用 useRef 存储轮询定时器，避免触发重新渲染
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const amount = parseFloat(params.amount || '99');
   const subscriptionType = params.subscriptionType || 'personal';
@@ -101,7 +103,7 @@ export default function PaymentScreen() {
       setCountdown(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          if (pollingInterval) clearInterval(pollingInterval);
+          if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
           setShowWaitingModal(false);
           setShowQrModal(false);
           Alert.alert('提示', '支付超时，订单已取消');
@@ -114,9 +116,9 @@ export default function PaymentScreen() {
 
     return () => {
       clearInterval(timer);
-      if (pollingInterval) clearInterval(pollingInterval);
+      if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
     };
-  }, [pollingInterval, router]);
+  }, [router]);
 
   const formatTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -280,7 +282,7 @@ export default function PaymentScreen() {
 
   // 开始轮询支付状态
   const startPollingPaymentStatus = (orderId: string) => {
-    if (pollingInterval) clearInterval(pollingInterval);
+    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
 
     const interval = setInterval(async () => {
       try {
@@ -308,11 +310,11 @@ export default function PaymentScreen() {
       }
     }, 2000); // 每 2 秒查询一次
 
-    setPollingInterval(interval);
+    pollingIntervalRef.current = interval;
   };
 
   const handleCancel = () => {
-    if (pollingInterval) clearInterval(pollingInterval);
+    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
     setShowWaitingModal(false);
     setShowQrModal(false);
     router.back();

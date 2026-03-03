@@ -27,11 +27,11 @@ async function checkAndCancelExpiredOrders() {
     }
 
     if (!orders || orders.length === 0) {
-      console.log('没有超时订单需要处理');
+      // 没有超时订单，不打印日志以减少日志量
       return;
     }
 
-    console.log(`发现 ${orders.length} 个超时订单，开始取消...`);
+    console.log(`开始检查超时订单，发现 ${orders.length} 个超时订单，开始取消...`);
 
     // 取消所有超时订单
     for (const order of orders) {

@@ -95,8 +95,6 @@ async function checkOrderStatus(orderId: string) {
  */
 async function checkPendingOrders() {
   try {
-    console.log('[定时查单] 开始查询未支付订单');
-
     const client = getSupabaseClient();
 
     // 查询创建时间在 24 小时内的未支付订单
@@ -114,11 +112,11 @@ async function checkPendingOrders() {
     }
 
     if (!orders || orders.length === 0) {
-      console.log('[定时查单] 没有未支付订单');
+      // 没有未支付订单，不打印日志以减少日志量
       return;
     }
 
-    console.log(`[定时查单] 发现 ${orders.length} 个未支付订单`);
+    console.log(`[定时查单] 开始查询未支付订单，发现 ${orders.length} 个未支付订单`);
 
     // 逐个查询订单状态
     for (const order of orders) {

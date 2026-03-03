@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, ScrollView, TouchableOpacity, Modal, Image, Alert, Platform, Linking, Animated, Easing } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -38,14 +38,12 @@ export default function PaymentScreen() {
   const [countdown, setCountdown] = useState(900); // 15分钟倒计时
   const [order, setOrder] = useState<Order | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
   const [paymentData, setPaymentData] = useState<any>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showWaitingModal, setShowWaitingModal] = useState(false);
   const [payUrl, setPayUrl] = useState<string | null>(null);
-  
-  // 使用 useRef 存储轮询定时器，避免触发重新渲染
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const amount = parseFloat(params.amount || '99');
   const subscriptionType = params.subscriptionType || 'personal';
@@ -85,7 +83,7 @@ export default function PaymentScreen() {
     fetchPaymentMethods();
   }, []);
 
-  const fetchPaymentMethods = useCallback(async () => {
+  const fetchPaymentMethods = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/payment/methods`);
       const data = await response.json();
@@ -95,7 +93,7 @@ export default function PaymentScreen() {
     } catch (error) {
       console.error('获取支付方式失败:', error);
     }
-  }, [API_BASE_URL]);
+  };
 
   useEffect(() => {
     // 倒计时
@@ -103,7 +101,7 @@ export default function PaymentScreen() {
       setCountdown(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+          if (pollingInterval) clearInterval(pollingInterval);
           setShowWaitingModal(false);
           setShowQrModal(false);
           Alert.alert('提示', '支付超时，订单已取消');
@@ -116,9 +114,9 @@ export default function PaymentScreen() {
 
     return () => {
       clearInterval(timer);
-      if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
+      if (pollingInterval) clearInterval(pollingInterval);
     };
-  }, [router]);
+  }, [pollingInterval, router]);
 
   const formatTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -126,52 +124,7 @@ export default function PaymentScreen() {
     return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // 开始轮询支付状态
-  const startPollingPaymentStatus = useCallback((orderId: string) => {
-    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-
-    const interval = setInterval(async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/payment/order/${orderId}`);
-        const data = await response.json();
-
-        if (data.success && data.data) {
-          setOrder(data.data);
-
-          if (data.data.status === 'paid') {
-            clearInterval(interval);
-            setShowQrModal(false);
-            setShowWaitingModal(false);
-            setShowSuccessModal(true);
-          } else if (data.data.status === 'cancelled' || data.data.status === 'failed') {
-            clearInterval(interval);
-            setShowQrModal(false);
-            setShowWaitingModal(false);
-            Alert.alert('提示', data.data.status === 'cancelled' ? '订单已取消' : '支付失败');
-            router.back();
-          }
-        }
-      } catch (error) {
-        console.error('查询订单状态失败:', error);
-      }
-    }, 2000); // 每 2 秒查询一次
-
-    pollingIntervalRef.current = interval;
-  }, [API_BASE_URL, setOrder, setShowQrModal, setShowWaitingModal, setShowSuccessModal, router]);
-
-  const handleCancel = useCallback(() => {
-    if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-    setShowWaitingModal(false);
-    setShowQrModal(false);
-    router.back();
-  }, [router]);
-
-  const handleSuccessConfirm = useCallback(() => {
-    setShowSuccessModal(false);
-    router.replace('/profile');
-  }, [router]);
-
-  const handlePay = useCallback(async () => {
+  const handlePay = async () => {
     setLoading(true);
     try {
       // 检查是否已经从升级页面传递了支付数据
@@ -323,21 +276,52 @@ export default function PaymentScreen() {
     } finally {
       setLoading(false);
     }
-  }, [
-    params.paymentData,
-    subscriptionType,
-    amount,
-    setPaymentData,
-    setOrder,
-    setShowQrModal,
-    setShowWaitingModal,
-    setPayUrl,
-    setQrCode,
-    setLoading,
-    startPollingPaymentStatus,
-    API_BASE_URL,
-    Platform,
-  ]);
+  };
+
+  // 开始轮询支付状态
+  const startPollingPaymentStatus = (orderId: string) => {
+    if (pollingInterval) clearInterval(pollingInterval);
+
+    const interval = setInterval(async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/payment/order/${orderId}`);
+        const data = await response.json();
+
+        if (data.success && data.data) {
+          setOrder(data.data);
+
+          if (data.data.status === 'paid') {
+            clearInterval(interval);
+            setShowQrModal(false);
+            setShowWaitingModal(false);
+            setShowSuccessModal(true);
+          } else if (data.data.status === 'cancelled' || data.data.status === 'failed') {
+            clearInterval(interval);
+            setShowQrModal(false);
+            setShowWaitingModal(false);
+            Alert.alert('提示', data.data.status === 'cancelled' ? '订单已取消' : '支付失败');
+            router.back();
+          }
+        }
+      } catch (error) {
+        console.error('查询订单状态失败:', error);
+      }
+    }, 2000); // 每 2 秒查询一次
+
+    setPollingInterval(interval);
+  };
+
+  const handleCancel = () => {
+    if (pollingInterval) clearInterval(pollingInterval);
+    setShowWaitingModal(false);
+    setShowQrModal(false);
+    router.back();
+  };
+
+  const handleSuccessConfirm = () => {
+    setShowSuccessModal(false);
+    router.replace('/profile');
+  };
 
   return (
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>

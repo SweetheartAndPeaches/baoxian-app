@@ -6,7 +6,6 @@ import { LogBox } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ColorSchemeProvider } from '@/hooks/useColorScheme';
-import { ThemeProvider } from '@/hooks/useTheme';
 
 LogBox.ignoreLogs([
   "TurboModuleRegistry.getEnforcing(...): 'RNMapsAirModule' could not be found",
@@ -17,8 +16,7 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <ColorSchemeProvider>
-        <ThemeProvider>
-          <GestureHandlerRootView style={{ flex: 1 }}>
+        <GestureHandlerRootView style={{ flex: 1 }}>
           <StatusBar style="dark"></StatusBar>
           <Stack screenOptions={{
             animation: 'slide_from_right',
@@ -38,13 +36,11 @@ export default function RootLayout() {
             <Stack.Screen name="profile/orders" options={{ headerShown: false }} />
             <Stack.Screen name="profile/settings" options={{ headerShown: false }} />
             <Stack.Screen name="profile/help" options={{ headerShown: false }} />
-            <Stack.Screen name="profile/guide" options={{ headerShown: false }} />
             <Stack.Screen name="profile/payment" options={{ headerShown: false }} />
             <Stack.Screen name="scenarios/[id]" options={{ headerShown: false }} />
           </Stack>
           <Toast />
         </GestureHandlerRootView>
-        </ThemeProvider>
       </ColorSchemeProvider>
     </AuthProvider>
   );

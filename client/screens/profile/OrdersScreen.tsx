@@ -163,7 +163,7 @@ export default function OrdersScreen() {
                             支付方式
                           </ThemedText>
                           <ThemedText variant="caption" color={theme.textSecondary}>
-                            {order.payment_method === 'wechat' ? '微信支付' : order.payment_method}
+                            {order.payment_method === 'ZFB_YS' ? '支付宝扫码' : order.payment_method}
                           </ThemedText>
                         </View>
 

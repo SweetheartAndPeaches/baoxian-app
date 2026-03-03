@@ -20,17 +20,6 @@ const PAYMENT_WAYS = {
     icon: 'alipay',
     category: 'alipay',
   },
-  // 微信
-  WX_LITE: {
-    name: '微信扫码',
-    icon: 'wechat',
-    category: 'wechat',
-  },
-  WX_NATIVE: {
-    name: '微信原生',
-    icon: 'wechat',
-    category: 'wechat',
-  },
 };
 
 /**

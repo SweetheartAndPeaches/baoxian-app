@@ -32,7 +32,7 @@ export default function PaymentScreen() {
   const router = useSafeRouter();
   const params = useSafeSearchParams<{ orderId: string; amount: string; subscriptionType: string; userId: string; paymentData?: string }>();
 
-  const [paymentMethod, setPaymentMethod] = useState<string>('ZFB_MIN');
+  const [paymentMethod, setPaymentMethod] = useState<string>('ZFB_YS');
   const [paymentWays, setPaymentWays] = useState<Record<string, PaymentWay[]>>({});
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(900); // 15分钟倒计时

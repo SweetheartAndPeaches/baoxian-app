@@ -47,7 +47,7 @@ export default function HelpScreen() {
     },
     {
       question: '支持哪些支付方式？',
-      answer: '目前支持微信支付和支付宝支付，后续会开通更多支付方式。',
+      answer: '目前支持支付宝支付，后续会开通更多支付方式。',
     },
   ];
 
